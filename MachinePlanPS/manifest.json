@@ -1,0 +1,18 @@
+{
+  "name": "PS Fleet",
+  "short_name": "PS Fleet",
+  "description": "ระบบติดตามรถตัดอ้อยและแผนแปลงอ้อยเรียลไทม์ โรงงานน้ำตาลพิษณุโลก (PS)",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

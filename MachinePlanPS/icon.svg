@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0f172a"/>
+  <circle cx="256" cy="256" r="196" fill="#064e3b" opacity="0.45"/>
+  <path d="M120 330 L165 330 L165 270 L205 270 L235 200 L305 200 L305 140 L275 140 L275 110 L325 110 L375 190 L425 130 L445 150 L390 220 L390 270 L420 270 L420 330 L385 330" fill="none" stroke="#10b981" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="195" cy="340" r="36" fill="#10b981"/>
+  <circle cx="345" cy="340" r="36" fill="#10b981"/>
+  <text x="256" y="445" font-family="sans-serif" font-size="54" font-weight="bold" fill="#34d399" text-anchor="middle">PS FLEET</text>
+</svg>
