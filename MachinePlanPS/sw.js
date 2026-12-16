@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ps-harvester-pwa-v5';
+const CACHE_NAME = 'ps-harvester-pwa-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
