@@ -25,7 +25,7 @@
   <style>
     * { -webkit-tap-highlight-color: transparent; }
     html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: 'Sarabun', sans-serif; background: #0f172a; color: #f8fafc; }
-    .tab-page { position: fixed; top: 0; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom)); overflow-y: auto; display: none; }
+    .tab-page { position: fixed; top: 0; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); overflow-y: auto; display: none; }
     .tab-page.active { display: block; }
     #page-map { display: block; visibility: hidden; pointer-events: none; z-index: 0; overflow: hidden; }
     #page-map.active { visibility: visible; pointer-events: auto; z-index: 10; }
@@ -34,12 +34,12 @@
     /* Bottom Nav (3 Tabs) */
     #bottom-nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-      height: calc(84px + env(safe-area-inset-bottom));
-      padding-top: 6px;
-      padding-bottom: calc(20px + env(safe-area-inset-bottom));
+      height: calc(64px + env(safe-area-inset-bottom));
+      padding-top: 4px;
+      padding-bottom: calc(6px + env(safe-area-inset-bottom));
       background: #0f172a; border-top: 1px solid #334155;
       display: grid; grid-template-columns: repeat(3, 1fr);
-      align-items: start;
+      align-items: center;
       box-shadow: 0 -4px 16px rgba(0,0,0,0.45);
     }
     .nav-btn {
@@ -211,7 +211,7 @@
         </div>
 
         <div class="flex-1 w-full space-y-2">
-          <div class="grid grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div class="bg-amber-950/40 rounded-xl p-2.5 border border-amber-500/40">
               <div class="flex items-center justify-between">
                 <span class="text-[12px] text-slate-200 font-bold">📋 แผนทั้งหมด: <b id="dash-total-area" class="text-white">0 ไร่</b> (<span id="dash-total-plots">0 แปลง</span>)</span>
@@ -379,7 +379,7 @@
     <input type="text" id="vehicle-search" oninput="renderVehicleListTab()" placeholder="🔍 ค้นหาเบอร์รถ เช่น J4, T36, CASE..."
            class="btn-primary-touch w-full bg-slate-800 border-2 border-slate-700 rounded-xl px-3.5 text-[15px] text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
 
-    <div id="vehicle-cards-container" class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 pb-6"></div>
+    <div id="vehicle-cards-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 pb-6"></div>
 
     <!-- Modal แสดงรายละเอียดแปลงทั้งหมดของรถคันที่เลือก (ในหน้ารายการรถ) -->
     <div id="vehicle-plots-modal" class="hidden fixed inset-0 z-[1500] bg-slate-950/95 flex flex-col pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(84px+env(safe-area-inset-bottom))]">
