@@ -1,8 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0f172a"/>
-  <circle cx="256" cy="256" r="196" fill="#064e3b" opacity="0.45"/>
-  <path d="M120 330 L165 330 L165 270 L205 270 L235 200 L305 200 L305 140 L275 140 L275 110 L325 110 L375 190 L425 130 L445 150 L390 220 L390 270 L420 270 L420 330 L385 330" fill="none" stroke="#10b981" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="195" cy="340" r="36" fill="#10b981"/>
-  <circle cx="345" cy="340" r="36" fill="#10b981"/>
-  <text x="256" y="445" font-family="sans-serif" font-size="54" font-weight="bold" fill="#34d399" text-anchor="middle">PS FLEET</text>
+  <defs>
+    <linearGradient id="psBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect id="bg-rect" width="512" height="512" rx="112" fill="url(#psBg)"/>
+  <!-- Subtle ground horizon bar -->
+  <rect x="64" y="388" width="384" height="24" rx="12" fill="#064e3b"/>
+
+  <!-- Group 1: Bold Sugarcane Stalks (right side being harvested) -->
+  <g id="cane-group">
+    <path d="M388 378 L428 118" fill="none" stroke="#34d399" stroke-width="30" stroke-linecap="round"/>
+    <path d="M430 378 L458 184" fill="none" stroke="#10b981" stroke-width="28" stroke-linecap="round"/>
+    <!-- Sugarcane leaf slash -->
+    <path d="M416 178 Q452 140 468 110" fill="none" stroke="#34d399" stroke-width="18" stroke-linecap="round"/>
+  </g>
+
+  <!-- Group 2: Aggressive Sugarcane Harvester Body + Boom + Cutter Head -->
+  <g id="harvester-group">
+    <!-- High discharge elevator boom angled forward-up -->
+    <path d="M168 186 L92 108 L126 88 L224 176 Z" fill="#34d399"/>
+    <!-- Main armored body + angled cab -->
+    <path d="M88 326 L88 228 L150 228 L186 154 L298 154 L334 222 L374 246 L374 326 Z" fill="#10b981"/>
+    <!-- Dark cab windshield cutout for sharp silhouette -->
+    <polygon points="198,176 284,176 310,226 184,226" fill="#020617"/>
+    <!-- Amber accent: front rotary cutter teeth & work light -->
+    <path d="M352 248 L398 286 L378 326 L352 326 Z" fill="#fbbf24"/>
+    <rect x="292" y="182" width="22" height="16" rx="4" fill="#fbbf24"/>
+    <!-- Heavy crawler track / dual heavy wheels -->
+    <rect x="96" y="314" width="246" height="74" rx="37" fill="#020617" stroke="#34d399" stroke-width="20"/>
+    <circle cx="144" cy="351" r="20" fill="#fbbf24"/>
+    <circle cx="219" cy="351" r="18" fill="#10b981"/>
+    <circle cx="294" cy="351" r="20" fill="#fbbf24"/>
+  </g>
 </svg>

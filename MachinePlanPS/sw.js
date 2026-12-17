@@ -1,56 +1,124 @@
-const CACHE_NAME = 'ps-harvester-pwa-v7';
-const CORE_ASSETS = [
-  './',
+var CACHE_NAME = 'ps-harvester-pwa-v9';
+
+// Critical files: if any of these fail, reject install so existing cache remains intact
+var CRITICAL_ASSETS = [
   './index.html',
   './manifest.json',
-  './icon.svg',
-  './data/plans_target.js',
-  './data/plans_group_summary.js'
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './assets/app.css'
 ];
 
-self.addEventListener('install', (event) => {
-  self.skipWaiting();
+// Secondary assets: cached individually; failures warn but do not block install
+var OPTIONAL_ASSETS = [
+  './',
+  './icon.svg',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon-180.png',
+  './icons/favicon-32.png',
+  './icons/icon-monochrome-512.png',
+  './assets/fonts/Sarabun-400-thai.woff2',
+  './assets/fonts/Sarabun-400-latin.woff2',
+  './assets/fonts/Sarabun-600-thai.woff2',
+  './assets/fonts/Sarabun-600-latin.woff2',
+  './assets/fonts/Sarabun-700-thai.woff2',
+  './assets/fonts/Sarabun-700-latin.woff2',
+  './assets/fonts/Sarabun-800-thai.woff2',
+  './assets/fonts/Sarabun-800-latin.woff2',
+  './vendor/leaflet/leaflet.css',
+  './vendor/leaflet/leaflet.js',
+  './data/plans_target.js',
+  './data/plans_group_summary.js',
+  './data/tons_by_cutter.json'
+];
+
+function cacheSingle(cache, assetUrl) {
+  return fetch(new Request(assetUrl, { cache: 'reload' })).then(function (resp) {
+    if (!resp || !resp.ok) {
+      throw new Error('HTTP ' + (resp ? resp.status : 'ERR') + ' for ' + assetUrl);
+    }
+    return cache.put(assetUrl, resp);
+  });
+}
+
+self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_NAME).then(function (cache) {
+      return Promise.all(
+        CRITICAL_ASSETS.map(function (assetUrl) {
+          return cacheSingle(cache, assetUrl);
+        })
+      ).then(function () {
+        return Promise.all(
+          OPTIONAL_ASSETS.map(function (assetUrl) {
+            return cacheSingle(cache, assetUrl).catch(function (err) {
+              console.warn('[SW v9] Optional asset skipped:', assetUrl, err && err.message ? err.message : err);
+            });
+          })
+        );
+      });
+    }).then(function () {
+      return self.skipWaiting();
+    })
   );
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', function (event) {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then(function (keys) {
+      return Promise.all(
+        keys.filter(function (k) { return k !== CACHE_NAME; }).map(function (k) {
+          return caches.delete(k);
+        })
+      );
+    }).then(function () {
+      return self.clients.claim();
+    })
   );
-  self.clients.claim();
 });
 
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/.netlify/functions/')) return;
+self.addEventListener('fetch', function (event) {
+  if (event.request.method !== 'GET') return;
 
-  // Network-First สำหรับหน้า HTML เพื่อให้อัปเดตเวอร์ชันใหม่ทันทีหลัง Deploy
-  if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('/index.html')) {
+  var url = new URL(event.request.url);
+  if (url.pathname.indexOf('/.netlify/functions/') === 0) return;
+  if (url.origin !== location.origin) return;
+
+  // Network-First for HTML navigation with offline fallback to ./index.html
+  if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.slice(-11) === '/index.html') {
     event.respondWith(
-      fetch(event.request).then((resp) => {
-        if (resp.ok) {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+      fetch(event.request).then(function (resp) {
+        if (resp && resp.ok) {
+          var clone = resp.clone();
+          caches.open(CACHE_NAME).then(function (cache) {
+            cache.put('./index.html', clone);
+          });
         }
         return resp;
-      }).catch(() => caches.match(event.request))
+      }).catch(function () {
+        return caches.match(event.request).then(function (r) {
+          return r || caches.match('./index.html');
+        });
+      })
     );
     return;
   }
 
-  // Stale-While-Revalidate สำหรับไฟล์ข้อมูลแปลง (/data/*) เพื่อให้อัปเดตข้อมูลแปลงใหม่เสมอ
+  // Stale-While-Revalidate for local assets & data (including plans_all.js when requested)
+  var hasBust = url.searchParams && url.searchParams.has('_t');
+  var cacheKey = hasBust ? (url.origin + url.pathname) : event.request;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request).then((resp) => {
-        if (resp.ok && url.origin === location.origin) {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+    caches.match(cacheKey, { ignoreSearch: hasBust }).then(function (cached) {
+      var networkFetch = fetch(event.request).then(function (resp) {
+        if (resp && resp.ok) {
+          var clone = resp.clone();
+          caches.open(CACHE_NAME).then(function (cache) {
+            cache.put(cacheKey, clone);
+          });
         }
         return resp;
+      }).catch(function () {
+        return cached;
       });
       return cached || networkFetch;
     })

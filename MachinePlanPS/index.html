@@ -2,41 +2,114 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="ระบบติดตามรถตัดอ้อยและแผนแปลงอ้อยเรียลไทม์ โรงงานน้ำตาลพิษณุโลก (PS)" />
   <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PS Fleet" />
   <title>PS Fleet</title>
 
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/app.css" />
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+  <script src="vendor/leaflet/leaflet.js"></script>
 
-  <!-- โหลดแผนจัดกลุ่ม 4,709 แปลง และโหลดแผนแปลงทั้งหมดไว้หลังบ้านเพื่อตรวจจับนอกแผน -->
+  <!-- โหลดแผนจัดกลุ่ม 4,709 แปลง (ส่วนแผนแปลงทั้งหมดจะ lazy load เมื่อจำเป็น) -->
   <script src="data/plans_target.js"></script>
   <script src="data/plans_group_summary.js"></script>
-  <script src="data/plans_all.js" defer></script>
 
   <style>
+    :root {
+      --bnav-h: calc(54px + env(safe-area-inset-bottom));
+      --tnav-h: calc(56px + env(safe-area-inset-top));
+      --rail-w: 224px;
+    }
     * { -webkit-tap-highlight-color: transparent; }
     html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: 'Sarabun', sans-serif; background: #0f172a; color: #f8fafc; }
-    .tab-page { position: fixed; top: 0; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); overflow-y: auto; display: none; }
+
+    /* Focus visibility & Reduced Motion */
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+      outline: 3px solid #38bdf8 !important;
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    .tab-page { position: fixed; top: 0; left: 0; right: 0; bottom: var(--bnav-h); overflow-y: auto; display: none; }
     .tab-page.active { display: block; }
     #page-map { display: block; visibility: hidden; pointer-events: none; z-index: 0; overflow: hidden; }
     #page-map.active { visibility: visible; pointer-events: auto; z-index: 10; }
     #map { width: 100%; height: 100%; }
 
-    /* Bottom Nav (3 Tabs) */
+    .page-inner { padding: max(1rem, env(safe-area-inset-top)) 16px 20px; }
+    .dash-grid { display: flex; flex-direction: column; gap: 16px; }
+    .list-filters-bar { display: flex; flex-direction: column; gap: 8px; }
+    .list-selects { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .team-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    select.btn-primary-touch { height: 48px; line-height: 1.25; padding-top: 10px; padding-bottom: 10px; vertical-align: middle; }
+    @media (min-width: 640px) {
+      .list-selects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .team-stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    /* PWA Install Card, Modal & Toast */
+    #pwa-install-card {
+      background: linear-gradient(135deg, rgba(16,185,129,0.14), rgba(15,23,42,0.96));
+      border: 1px solid rgba(52,211,153,0.45);
+      border-radius: 16px; padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    #pwa-install-card.hidden { display: none !important; }
+    #pwa-install-backdrop {
+      position: fixed; inset: 0; z-index: 2100;
+      background: rgba(2,6,23,0.78); backdrop-filter: blur(2px);
+    }
+    #pwa-install-backdrop.hidden, #pwa-install-modal.hidden { display: none !important; }
+    #pwa-install-modal {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2110;
+      width: min(440px, calc(100vw - 24px));
+      max-height: 86vh; max-height: 86dvh; overflow-y: auto;
+      background: #0f172a; border: 1.5px solid #334155; border-radius: 20px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.78);
+    }
+    .install-step-row {
+      display: flex; align-items: flex-start; gap: 10px;
+      background: rgba(30,41,59,0.85); border: 1px solid #334155;
+      border-radius: 14px; padding: 10px 12px;
+    }
+    .install-step-num {
+      width: 26px; height: 26px; border-radius: 999px; flex-shrink: 0;
+      background: #10b981; color: #020617; font-weight: 800; font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #pwa-install-toast {
+      position: fixed; left: 12px; right: 12px; z-index: 2050;
+      bottom: calc(var(--bnav-h) + 76px);
+      max-width: 420px; margin: 0 auto;
+      background: #065f46; border: 1px solid #34d399; color: #fff;
+      padding: 10px 14px; border-radius: 14px; font-size: 13px; font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6); text-align: center;
+    }
+    #pwa-install-toast.hidden { display: none !important; }
+
+    /* Bottom Nav (3 Tabs — Mobile < 768px) */
     #bottom-nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-      height: calc(64px + env(safe-area-inset-bottom));
-      padding-top: 4px;
-      padding-bottom: calc(6px + env(safe-area-inset-bottom));
+      height: var(--bnav-h);
+      padding-top: 2px;
+      padding-bottom: env(safe-area-inset-bottom);
       background: #0f172a; border-top: 1px solid #334155;
       display: grid; grid-template-columns: repeat(3, 1fr);
       align-items: center;
@@ -49,6 +122,48 @@
     }
     .nav-btn.active { color: #38bdf8; font-weight: 800; border-top-color: #38bdf8; background: rgba(56,189,248,0.08); }
     .nav-btn svg { width: 24px; height: 24px; }
+
+    /* Top Nav (Tablet / Small Web 768px–1279px) */
+    #top-nav {
+      display: none;
+      position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+      height: var(--tnav-h);
+      padding: env(safe-area-inset-top) 16px 0;
+      background: #0f172a; border-bottom: 1px solid #334155;
+      align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+    }
+    .topnav-tabs { display: flex; align-items: center; gap: 6px; }
+    .topnav-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      min-height: 44px; padding: 0 14px; border-radius: 12px;
+      color: #cbd5e1; font-size: 14px; font-weight: 700;
+      border: 1px solid transparent; transition: background-color 0.15s, color 0.15s;
+    }
+    .topnav-btn:hover { background: rgba(148,163,184,0.12); color: #fff; }
+    .topnav-btn.active { background: rgba(56,189,248,0.14); color: #38bdf8; border-color: rgba(56,189,248,0.45); font-weight: 800; }
+    .topnav-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    /* Side Rail (Desktop >= 1280px) */
+    #side-rail {
+      display: none;
+      position: fixed; top: 0; left: 0; bottom: 0; z-index: 50;
+      width: var(--rail-w);
+      padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+      background: #0f172a; border-right: 1px solid #334155;
+      flex-direction: column; justify-content: space-between; gap: 16px;
+      box-shadow: 4px 0 20px rgba(0,0,0,0.35);
+    }
+    .rail-nav { display: flex; flex-direction: column; gap: 6px; }
+    .rail-btn {
+      display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+      min-height: 46px; padding: 0 14px; border-radius: 12px;
+      color: #cbd5e1; font-size: 15px; font-weight: 700;
+      border: 1px solid transparent; transition: background-color 0.15s, color 0.15s;
+    }
+    .rail-btn:hover { background: rgba(148,163,184,0.12); color: #fff; }
+    .rail-btn.active { background: rgba(56,189,248,0.16); color: #38bdf8; border-color: rgba(56,189,248,0.45); font-weight: 800; }
+    .rail-btn svg { width: 20px; height: 20px; flex-shrink: 0; }
 
     /* Custom Marker Pin */
     .h-pin { display: flex; flex-direction: column; align-items: center; }
@@ -79,16 +194,20 @@
     .text-\[10px\], .text-\[11px\], .text-xs { font-size: 13px !important; line-height: 1.35 !important; }
     button, select, input[type="text"] { min-height: 44px; }
     .btn-primary-touch { min-height: 48px; }
-    .chip-touch { min-height: 40px; }
+    .chip-touch { min-height: 44px; }
     .leaflet-popup-content { font-size: 14px; line-height: 1.45; margin: 12px 14px; }
     .leaflet-popup-content a.inline-flex { min-height: 48px; font-size: 14px; }
     .map-ui { text-shadow: 0 1px 3px rgba(0,0,0,0.95); }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+    @media (max-width: 767px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
+
     /* Status Filter Chips */
     .flt-chip {
-      min-height: 40px; padding: 6px 12px; border-radius: 999px;
+      min-height: 44px; padding: 6px 12px; border-radius: 999px;
       font-size: 13px; font-weight: 700; border: 1.5px solid #475569;
       background: rgba(15,23,42,0.94); color: #f1f5f9; flex-shrink: 0;
       box-shadow: 0 2px 6px rgba(0,0,0,0.45);
@@ -123,6 +242,13 @@
       box-shadow: 0 8px 28px rgba(0,0,0,0.7);
     }
 
+    /* Vehicle Plots Modal Backdrop */
+    #vehicle-plots-backdrop {
+      position: fixed; inset: 0; z-index: 1490;
+      background: rgba(2,6,23,0.75); backdrop-filter: blur(2px);
+    }
+    #vehicle-plots-backdrop.hidden { display: none !important; }
+
     /* Bottom Sheet ตัวเลือกรถแบบโซน */
     #harvester-sheet-backdrop {
       position: fixed; inset: 0; z-index: 1600;
@@ -131,7 +257,7 @@
     #harvester-sheet-backdrop.hidden, #harvester-sheet.hidden { display: none !important; }
     #harvester-sheet {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 1610;
-      max-height: 85vh; display: flex; flex-direction: column;
+      max-height: 85vh; max-height: 85dvh; display: flex; flex-direction: column;
       background: #0f172a; border-top: 2px solid #334155;
       border-radius: 20px 20px 0 0; box-shadow: 0 -8px 32px rgba(0,0,0,0.7);
       padding-bottom: env(safe-area-inset-bottom);
@@ -145,148 +271,308 @@
     .sheet-veh-row:active { background: #334155; }
     .sheet-veh-row.selected { border-color: #38bdf8; background: rgba(14,165,233,0.16); }
     .leaflet-popup-tip { background: #0f172a; }
+
+    /* ================= Responsive Breakpoints ================= */
+    /* Tablet & Small Web (768px - 1279px) */
+    @media (min-width: 768px) {
+      #bottom-nav { display: none; }
+      #top-nav { display: flex; }
+      .tab-page { top: var(--tnav-h); left: 0; right: 0; bottom: 0; }
+      .page-inner { max-width: 1080px; margin-inline: auto; padding: 20px 24px 32px; }
+      #page-home .page-inner { max-width: 760px; }
+
+      #btn-locate-me { bottom: 20px; right: 20px; }
+      #my-loc-banner { bottom: 80px; right: 20px; left: auto; width: min(480px, calc(100vw - 40px)); margin: 0; }
+
+      #vehicle-plots-modal {
+        max-width: 1080px; max-height: 85vh; max-height: 85dvh;
+        border-radius: 20px; margin: auto; inset: 0;
+        border: 1px solid #334155; padding: 0; overflow: hidden;
+        box-shadow: 0 24px 60px rgba(0,0,0,0.75);
+      }
+
+      #harvester-sheet {
+        max-width: 560px; width: calc(100vw - 32px);
+        max-height: 82vh; max-height: 82dvh;
+        border-radius: 20px; border: 1px solid #334155;
+        left: 50%; right: auto; bottom: auto; top: 50%;
+        transform: translate(-50%, -50%); padding-bottom: 0;
+        box-shadow: 0 24px 60px rgba(0,0,0,0.75);
+      }
+      #harvester-sheet .sheet-handle { display: none; }
+
+      #pwa-update-banner { bottom: 80px !important; left: auto; right: 20px; max-width: 420px; }
+      #pwa-install-toast { bottom: 80px; right: 20px; left: auto; margin: 0; }
+    }
+
+    /* >= 1024px: 2-Col Dashboard, Persistent Map Drawer, Single-row List Filter */
+    @media (min-width: 1024px) {
+      #page-home .page-inner { max-width: 1080px; }
+      .dash-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        gap: 20px;
+        align-items: start;
+      }
+
+      #map-top-controls { display: none; }
+      #map-drawer-close { display: none; }
+      #map-left-drawer {
+        display: block !important;
+        left: 12px; top: 12px; transform: none;
+        width: 320px; max-height: calc(100% - 24px);
+      }
+      #map-alerts-wrap {
+        top: 12px; left: 344px; right: 12px;
+        margin: 0; max-width: 520px;
+      }
+      #my-loc-banner { width: min(460px, calc(100% - 364px)); }
+
+      .list-filters-bar { flex-direction: row; align-items: center; }
+      .list-selects { flex: 1.25; }
+      #vehicle-search { flex: 1; }
+    }
+
+    /* Desktop (>= 1280px) */
+    @media (min-width: 1280px) {
+      #top-nav { display: none; }
+      #side-rail { display: flex; }
+      .tab-page { top: 0; left: var(--rail-w); right: 0; bottom: 0; }
+      .page-inner, #page-home .page-inner { max-width: 1280px; margin-inline: auto; padding: 24px 32px 40px; }
+    }
   </style>
 </head>
 <body>
 
-  <!-- ================= TAB 1: หน้าแรก (Dashboard ภาพรวม) ================= -->
-  <main id="page-home" class="tab-page active p-4 pt-[max(1rem,env(safe-area-inset-top))] space-y-4">
-    <!-- 1) หัว PS Fleet + เวลาซิงก์ล่าสุด + ปุ่มอัปเดต -->
-    <div class="flex items-center justify-between gap-2">
-      <div class="min-w-0">
-        <h1 class="text-[22px] font-extrabold text-white tracking-tight leading-tight">🚜 PS Fleet</h1>
-        <p id="home-sync-time" class="text-[13px] text-slate-300 mt-0.5 truncate">⏳ กำลังโหลดข้อมูล...</p>
-      </div>
-      <button onclick="refreshAllData()" class="btn-primary-touch bg-emerald-600 active:scale-95 text-white px-4 rounded-xl text-[14px] font-extrabold shadow shrink-0">
+  <!-- ================= TOP NAV (Tablet / Small Web 768px–1279px) ================= -->
+  <header id="top-nav" aria-label="แถบนำทางหลัก">
+    <div class="flex items-center gap-3 shrink-0">
+      <span class="text-[19px] font-extrabold text-white tracking-tight">🚜 PS Fleet</span>
+    </div>
+    <nav class="topnav-tabs" aria-label="หน้าหลัก">
+      <button type="button" onclick="switchTab('home')" id="topnav-home" class="topnav-btn active" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        <span>หน้าแรก</span>
+      </button>
+      <button type="button" onclick="switchTab('map')" id="topnav-map" class="topnav-btn">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>
+        <span>แผนที่</span>
+      </button>
+      <button type="button" onclick="switchTab('list')" id="topnav-list" class="topnav-btn">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+        <span>รายการรถ</span>
+      </button>
+    </nav>
+    <div class="flex items-center gap-2.5 shrink-0">
+      <span id="topnav-sync-time" class="text-[13px] text-slate-300 truncate max-w-[180px]">⏳ กำลังโหลด...</span>
+      <button type="button" onclick="refreshAllData()" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white px-3.5 rounded-xl text-[13px] font-extrabold shadow shrink-0">
         🔄 อัปเดต
       </button>
     </div>
+  </header>
 
-    <!-- แถบสถานะโหลด/ผิดพลาด หน้าแรก -->
-    <div id="home-error-banner" class="hidden bg-rose-950/90 border border-rose-500 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-      <span id="home-error-text" class="text-[13px] font-bold text-rose-200">เชื่อมต่อข้อมูลไม่สำเร็จ</span>
-      <button onclick="refreshAllData()" class="bg-rose-600 text-white px-3.5 rounded-xl text-[13px] font-extrabold shrink-0">ลองใหม่</button>
-    </div>
-
-    <!-- แถบ GPS สดแบบกะทัดรัด (1 แถว ประหยัดพื้นที่) -->
-    <div class="bg-slate-800/95 border border-slate-700 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[13px] shadow">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span class="font-bold text-slate-200">📡 GPS: <b id="dash-gps-online" class="text-white">0</b></span>
-        <span class="text-emerald-300 font-bold">วิ่ง <b id="dash-gps-run">0</b></span>
-        <span class="text-amber-300 font-bold">จอด <b id="dash-gps-idle">0</b></span>
-        <span id="home-gps-state" class="text-[12px] text-slate-400"></span>
+  <!-- ================= SIDE RAIL (Desktop >= 1280px) ================= -->
+  <aside id="side-rail" aria-label="เมนูด้านข้าง">
+    <div class="space-y-5">
+      <div class="px-2">
+        <div class="text-[21px] font-extrabold text-white tracking-tight">🚜 PS Fleet</div>
+        <div class="text-[13px] text-slate-300 mt-0.5">โรงงานน้ำตาลพิษณุโลก</div>
       </div>
-      <button onclick="switchTab('map'); setFilter('out_plan');" class="bg-rose-950/80 border border-rose-500/60 text-rose-300 px-2.5 py-1 rounded-lg font-extrabold text-[13px] active:scale-95" style="min-height:32px;">
-        🚨 นอกแผน <b id="dash-gps-out">0</b>
+      <nav class="rail-nav" aria-label="หน้าหลัก">
+        <button type="button" onclick="switchTab('home')" id="rail-home" class="rail-btn active" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+          <span>หน้าแรก</span>
+        </button>
+        <button type="button" onclick="switchTab('map')" id="rail-map" class="rail-btn">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>
+          <span>แผนที่</span>
+        </button>
+        <button type="button" onclick="switchTab('list')" id="rail-list" class="rail-btn">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+          <span>รายการรถ</span>
+        </button>
+      </nav>
+    </div>
+    <div class="space-y-2.5 border-t border-slate-800 pt-3">
+      <div id="rail-sync-time" class="text-[13px] text-slate-300 px-1 leading-snug">⏳ กำลังโหลดข้อมูล...</div>
+      <button type="button" onclick="refreshAllData()" class="w-full btn-primary-touch bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white px-4 rounded-xl text-[14px] font-extrabold shadow">
+        🔄 อัปเดตข้อมูล
       </button>
     </div>
+  </aside>
 
-    <!-- 2) การ์ดความคืบหน้าใหญ่ (% ตัดเสร็จ + ตันสะสม) -->
-    <section class="bg-slate-800/95 border border-slate-700 rounded-2xl p-3.5 space-y-2.5 shadow-lg">
-      <div class="flex items-center justify-between gap-2">
-        <h2 class="text-[16px] font-bold text-cyan-300">📊 ภาพรวมแผนตัดอ้อย</h2>
-        <span id="dash-harvester-count" class="text-[12px] bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 rounded-full font-bold">รถตัด 80 คัน</span>
+  <!-- ================= TAB 1: หน้าแรก (Dashboard ภาพรวม) ================= -->
+  <main id="page-home" class="tab-page active">
+    <div class="page-inner space-y-4">
+      <!-- แถบสถานะโหลด/ผิดพลาด/ออฟไลน์ หน้าแรก -->
+      <div id="home-error-banner" class="hidden bg-rose-950/90 border border-rose-500 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <span id="home-error-text" class="text-[13px] font-bold text-rose-200">เชื่อมต่อข้อมูลไม่สำเร็จ</span>
+        <button type="button" onclick="refreshAllData()" class="bg-rose-600 text-white px-3.5 rounded-xl text-[13px] font-extrabold shrink-0">ลองใหม่</button>
       </div>
 
-      <div class="flex flex-col sm:flex-row items-center gap-3">
-        <!-- กราฟโดนัทสรุปสัดส่วน % (เราตัด + ผู้รับเหมา + คงเหลือ) -->
-        <div class="flex items-center gap-3 shrink-0">
-          <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
-            <svg viewBox="0 0 36 36" class="w-24 h-24 -rotate-90">
-              <circle cx="18" cy="18" r="15.915" fill="none" stroke="#1e293b" stroke-width="3.8"></circle>
-              <circle id="donut-machine" cx="18" cy="18" r="15.915" fill="none" stroke="#3b82f6" stroke-width="3.8" stroke-dasharray="0 100" stroke-linecap="round"></circle>
-              <circle id="donut-cont" cx="18" cy="18" r="15.915" fill="none" stroke="#ef4444" stroke-width="3.8" stroke-dasharray="0 100" stroke-dashoffset="0" stroke-linecap="round"></circle>
-            </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span id="dash-done-pct" class="text-[16px] font-extrabold text-emerald-400 leading-none">0%</span>
-              <span class="text-[10px] text-slate-300 mt-0.5">ตัดแล้ว</span>
+      <div class="dash-grid">
+        <div class="dash-left space-y-4">
+          <!-- 1) หัว PS Fleet + เวลาซิงก์ล่าสุด + ปุ่มอัปเดต -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h1 class="text-[22px] font-extrabold text-white tracking-tight leading-tight">🚜 PS Fleet</h1>
+              <p id="home-sync-time" class="text-[13px] text-slate-300 mt-0.5">⏳ กำลังโหลดข้อมูล...</p>
+            </div>
+            <button type="button" onclick="refreshAllData()" class="btn-primary-touch bg-emerald-600 active:scale-95 text-white px-4 rounded-xl text-[14px] font-extrabold shadow shrink-0">
+              🔄 อัปเดต
+            </button>
+          </div>
+
+          <!-- แถบ GPS สดแบบกะทัดรัด (1 แถว ประหยัดพื้นที่) -->
+          <div class="bg-slate-800/95 border border-slate-700 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[13px] shadow">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="font-bold text-slate-200">📡 GPS: <b id="dash-gps-online" class="text-white">0</b></span>
+              <span class="text-emerald-300 font-bold">วิ่ง <b id="dash-gps-run">0</b></span>
+              <span class="text-amber-300 font-bold">จอด <b id="dash-gps-idle">0</b></span>
+              <span id="home-gps-state" class="text-[12px] text-slate-400"></span>
+            </div>
+            <button type="button" onclick="switchTab('map'); setFilter('out_plan');" class="bg-rose-950/80 border border-rose-500/60 text-rose-300 px-3 py-1 rounded-lg font-extrabold text-[13px] active:scale-95">
+              🚨 นอกแผน <b id="dash-gps-out">0</b>
+            </button>
+          </div>
+
+          <!-- 2) การ์ดความคืบหน้าใหญ่ (% ตัดเสร็จ + ตันสะสม) -->
+          <section class="bg-slate-800/95 border border-slate-700 rounded-2xl p-3.5 space-y-2.5 shadow-lg">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-[16px] font-bold text-cyan-300">📊 ภาพรวมแผนตัดอ้อย</h2>
+              <span id="dash-harvester-count" class="text-[12px] bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 rounded-full font-bold">รถตัด 80 คัน</span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center gap-3">
+              <!-- กราฟโดนัทสรุปสัดส่วน % (เราตัด + ผู้รับเหมา + คงเหลือ) -->
+              <div class="flex items-center gap-3 shrink-0">
+                <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                  <svg viewBox="0 0 36 36" class="w-24 h-24 -rotate-90" aria-hidden="true">
+                    <circle cx="18" cy="18" r="15.915" fill="none" stroke="#1e293b" stroke-width="3.8"></circle>
+                    <circle id="donut-machine" cx="18" cy="18" r="15.915" fill="none" stroke="#3b82f6" stroke-width="3.8" stroke-dasharray="0 100" stroke-linecap="round"></circle>
+                    <circle id="donut-cont" cx="18" cy="18" r="15.915" fill="none" stroke="#ef4444" stroke-width="3.8" stroke-dasharray="0 100" stroke-dashoffset="0" stroke-linecap="round"></circle>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span id="dash-done-pct" class="text-[16px] font-extrabold text-emerald-400 leading-none">0%</span>
+                    <span class="text-[10px] text-slate-300 mt-0.5">ตัดแล้ว</span>
+                  </div>
+                </div>
+                <!-- สรุปสัดส่วนข้างกราฟ (กะทัดรัด ไม่กินแถวล่าง) -->
+                <div class="text-[12px] space-y-1">
+                  <div class="text-slate-300">✅ ตัดแล้ว: <b id="dash-done-summary" class="text-white">0 แปลง (0 ไร่)</b></div>
+                  <div class="text-blue-300 font-bold">🔵 จักรกล: <b id="dash-machine-area" class="text-white">0 ไร่</b> (<span id="dash-machine-plots">0 แปลง</span>)</div>
+                  <div class="text-red-300 font-bold">🔴 ผู้รับเหมา: <b id="dash-cont-area" class="text-white">0 ไร่</b> (<span id="dash-cont-plots">0 แปลง</span>)</div>
+                </div>
+              </div>
+
+              <div class="flex-1 w-full space-y-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div class="bg-amber-950/40 rounded-xl p-2.5 border border-amber-500/40">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[12px] text-slate-200 font-bold">📋 แผนทั้งหมด: <b id="dash-total-area" class="text-white">0 ไร่</b> (<span id="dash-total-plots">0 แปลง</span>)</span>
+                      <span id="dash-rem-pct" class="text-[11px] font-extrabold text-amber-300">100%</span>
+                    </div>
+                    <div class="text-[12px] text-amber-300 font-bold mt-1">⏳ คงเหลือรอตัด: <b id="dash-rem-area" class="text-[18px] font-extrabold text-amber-400">0 ไร่</b> (<span id="dash-rem-plots">0 แปลง</span>)</div>
+                    <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1.5">
+                      <div id="dash-rem-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 100%"></div>
+                    </div>
+                  </div>
+                  <div class="bg-emerald-950/40 rounded-xl p-2.5 border border-emerald-500/40">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[12px] text-slate-200 font-bold">🎯 เป้าหมาย: <b class="text-white text-[14px]">650,000 ตัน</b></span>
+                      <span id="dash-tons-pct" class="text-[12px] font-extrabold text-emerald-300">0%</span>
+                    </div>
+                    <div class="text-[12px] text-emerald-300 font-bold mt-1">⚖️ ตันสะสมตอนนี้: <b id="dash-total-tons" class="text-[18px] font-extrabold text-emerald-400">0 ตัน</b></div>
+                    <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1.5">
+                      <div id="dash-tons-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+                  <div id="dash-progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- การ์ดเชิญชวนติดตั้งแอป (ซ่อนอัตโนมัติในโหมด standalone หรือเมื่อกดปิด 7 วัน) -->
+          <div id="pwa-install-card" class="hidden" aria-label="ติดตั้งแอป PS Fleet">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img src="icons/icon-192.png" alt="" width="40" height="40" class="w-10 h-10 rounded-xl shrink-0" />
+              <div class="min-w-0">
+                <div class="text-[14px] font-extrabold text-white leading-tight">ติดตั้งแอป PS Fleet</div>
+                <div id="pwa-install-sub" class="text-[12px] text-slate-300 leading-snug">เปิดไวจากหน้าจอหลัก ใช้งานได้แม้ออฟไลน์</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="btn-pwa-install" onclick="onInstallAppClick(this)" aria-label="ติดตั้งแอป PS Fleet"
+                      class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 px-3.5 rounded-xl text-[13px] font-extrabold shadow shrink-0">
+                📲 ติดตั้งแอป
+              </button>
+              <button type="button" id="btn-pwa-dismiss" onclick="dismissInstallCard()" aria-label="ซ่อนคำแนะนำการติดตั้ง 7 วัน"
+                      style="min-width:44px;" class="bg-slate-800/90 border border-slate-600 text-slate-300 rounded-xl text-[14px] font-bold flex items-center justify-center shrink-0">
+                ✕
+              </button>
             </div>
           </div>
-          <!-- สรุปสัดส่วนข้างกราฟ (กะทัดรัด ไม่กินแถวล่าง) -->
-          <div class="text-[12px] space-y-1">
-            <div class="text-slate-300">✅ ตัดแล้ว: <b id="dash-done-summary" class="text-white">0 แปลง (0 ไร่)</b></div>
-            <div class="text-blue-300 font-bold">🔵 จักรกล: <b id="dash-machine-area" class="text-white">0 ไร่</b> (<span id="dash-machine-plots">0 แปลง</span>)</div>
-            <div class="text-red-300 font-bold">🔴 ผู้รับเหมา: <b id="dash-cont-area" class="text-white">0 ไร่</b> (<span id="dash-cont-plots">0 แปลง</span>)</div>
+
+          <div id="pwa-install-link-wrap" class="flex justify-end">
+            <button type="button" id="btn-open-install-guide" onclick="openInstallModal(this)" aria-label="ดูวิธีติดตั้งแอปบนหน้าจอหลัก"
+                    class="text-[13px] text-cyan-300 underline font-semibold px-2 py-1">
+              📲 วิธีติดตั้งแอปบนหน้าจอหลัก
+            </button>
           </div>
         </div>
 
-        <div class="flex-1 w-full space-y-2">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div class="bg-amber-950/40 rounded-xl p-2.5 border border-amber-500/40">
-              <div class="flex items-center justify-between">
-                <span class="text-[12px] text-slate-200 font-bold">📋 แผนทั้งหมด: <b id="dash-total-area" class="text-white">0 ไร่</b> (<span id="dash-total-plots">0 แปลง</span>)</span>
-                <span id="dash-rem-pct" class="text-[11px] font-extrabold text-amber-300">100%</span>
-              </div>
-              <div class="text-[12px] text-amber-300 font-bold mt-1">⏳ คงเหลือรอตัด: <b id="dash-rem-area" class="text-[18px] font-extrabold text-amber-400">0 ไร่</b> (<span id="dash-rem-plots">0 แปลง</span>)</div>
-              <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1.5">
-                <div id="dash-rem-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 100%"></div>
-              </div>
-            </div>
-            <div class="bg-emerald-950/40 rounded-xl p-2.5 border border-emerald-500/40">
-              <div class="flex items-center justify-between">
-                <span class="text-[12px] text-slate-200 font-bold">🎯 เป้าหมาย: <b class="text-white text-[14px]">650,000 ตัน</b></span>
-                <span id="dash-tons-pct" class="text-[12px] font-extrabold text-emerald-300">0%</span>
-              </div>
-              <div class="text-[12px] text-emerald-300 font-bold mt-1">⚖️ ตันสะสมตอนนี้: <b id="dash-total-tons" class="text-[18px] font-extrabold text-emerald-400">0 ตัน</b></div>
-              <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1.5">
-                <div id="dash-tons-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
-              </div>
-            </div>
+        <!-- รายงานแยกสาย (รองผู้จัดการ / หัวหน้าหน่วย) -->
+        <section id="team-summary-card" class="bg-slate-800/95 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-lg">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[16px] font-bold text-amber-300">👥 รายงานแยกสาย (รองผู้จัดการ / หัวหน้าหน่วย)</h2>
           </div>
-          <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
-            <div id="dash-progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+          <div id="team-summary-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-3 text-[13px] text-slate-200">
+            <div class="text-slate-300">⏳ กำลังโหลดข้อมูล...</div>
           </div>
-        </div>
+        </section>
       </div>
-    </section>
-
-    <!-- รายงานแยกสาย (รองผู้จัดการ / หัวหน้าหน่วย) -->
-    <section id="team-summary-card" class="bg-slate-800/95 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-lg">
-      <div class="flex items-center justify-between">
-        <h2 class="text-[16px] font-bold text-amber-300">👥 รายงานแยกสาย (รองผู้จัดการ / หัวหน้าหน่วย)</h2>
-      </div>
-      <div id="team-summary-list" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[13px] text-slate-200">
-        <div class="text-slate-300">⏳ กำลังโหลดข้อมูล...</div>
-      </div>
-    </section>
+    </div>
   </main>
 
   <!-- ================= TAB 2: แผนที่ (Map) ================= -->
   <main id="page-map" class="tab-page">
     <div id="map"></div>
 
-    <!-- ปุ่มเปิด/ปิดแถบตัวกรอง (จัดกลาง) -->
-    <div class="absolute top-2 left-0 right-0 z-[1000] pointer-events-none flex justify-center px-2">
+    <!-- ปุ่มเปิด/ปิดแถบตัวกรอง (จัดกลาง พ้นขอบบนไอโฟน) -->
+    <div id="map-top-controls" class="absolute top-0 left-0 right-0 z-[1000] pointer-events-none flex justify-center px-2 pt-[max(0.6rem,env(safe-area-inset-top))]">
       <div class="pointer-events-auto flex items-center gap-1.5">
-        <button onclick="toggleMapDrawer()" id="btn-map-drawer" style="min-height:38px;"
-                class="bg-slate-900/95 border border-slate-600 text-white px-3 py-1.5 rounded-xl text-[13px] font-extrabold shadow-lg flex items-center gap-1.5 active:scale-95">
+        <button type="button" onclick="toggleMapDrawer()" id="btn-map-drawer" aria-expanded="false" aria-controls="map-left-drawer"
+                class="bg-slate-900/95 border border-slate-600 text-white px-3.5 py-1.5 rounded-xl text-[13px] font-extrabold shadow-lg flex items-center gap-1.5 active:scale-95">
           ☰ <span id="map-drawer-btn-label">ตัวกรอง / เลือกรถ</span>
         </button>
-        <button onclick="refreshAllData()" aria-label="รีเฟรชข้อมูล" style="min-height:38px;width:38px;"
-                class="bg-emerald-600 active:scale-95 text-white rounded-xl text-[14px] font-extrabold shadow-lg flex items-center justify-center">
+        <button type="button" onclick="refreshAllData()" aria-label="รีเฟรชข้อมูล" style="min-width:44px;"
+                class="bg-emerald-600 active:scale-95 text-white rounded-xl text-[14px] font-extrabold shadow-lg flex items-center justify-center px-3">
           🔄
         </button>
       </div>
     </div>
 
-    <!-- แถบตัวกรองแบบพับเก็บได้ (จัดกลางหน้าจอ) -->
-    <aside id="map-left-drawer" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-[1000] w-[min(360px,calc(100vw-16px))] max-h-[calc(100%-70px)] overflow-y-auto bg-slate-900/95 backdrop-blur-md border border-slate-600 rounded-2xl p-3 space-y-2.5 shadow-2xl map-ui">
+    <!-- แถบตัวกรองแบบพับเก็บได้ (< 1024px) / แผงค้างด้านซ้าย (>= 1024px) -->
+    <aside id="map-left-drawer" class="hidden absolute top-[calc(3.6rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[1000] w-[min(360px,calc(100vw-16px))] max-h-[calc(100%-80px)] overflow-y-auto bg-slate-900/95 backdrop-blur-md border border-slate-600 rounded-2xl p-3 space-y-2.5 shadow-2xl map-ui" aria-label="ตัวกรองและเลือกรถบนแผนที่">
       <div class="flex items-center justify-between border-b border-slate-700 pb-1.5">
-        <span class="text-[13px] font-extrabold text-cyan-300">🔍 ตัวกรอง & เลือกรถ</span>
-        <button onclick="toggleMapDrawer(false)" style="min-height:28px;" class="bg-slate-800 text-slate-200 px-2.5 py-0.5 rounded-lg text-[12px] font-bold">✕ พับ</button>
+        <span class="text-[13px] font-extrabold text-cyan-300">🔍 ตัวกรอง &amp; เลือกรถ</span>
+        <button type="button" id="map-drawer-close" onclick="toggleMapDrawer(false)" class="bg-slate-800 text-slate-200 px-3 py-1 rounded-lg text-[13px] font-bold">✕ พับ</button>
       </div>
 
       <!-- ตัวกรอง รองผู้จัดการ / หัวหน้าหน่วย -->
       <div class="space-y-1.5">
-        <select id="map-filter-manager" onchange="onMapManagerChange()" style="min-height:38px;"
+        <select id="map-filter-manager" onchange="onMapManagerChange()" aria-label="กรองตามรองผู้จัดการ"
                 class="w-full bg-slate-800 border border-slate-600 rounded-xl px-2.5 py-1 text-[13px] font-bold text-white focus:outline-none focus:border-cyan-400">
           <option value="">⭐ รองผู้จัดการ: ทั้งหมด</option>
         </select>
-        <select id="map-filter-supervisor" onchange="onMapSupervisorChange()" style="min-height:38px;"
+        <select id="map-filter-supervisor" onchange="onMapSupervisorChange()" aria-label="กรองตามหัวหน้าหน่วย"
                 class="w-full bg-slate-800 border border-slate-600 rounded-xl px-2.5 py-1 text-[13px] font-bold text-white focus:outline-none focus:border-cyan-400">
           <option value="">👤 หัวหน้าหน่วย: ทั้งหมด</option>
         </select>
-        <select id="select-harvester" onchange="onSelectHarvester(this.value)" style="min-height:38px;"
+        <select id="select-harvester" onchange="onSelectHarvester(this.value)" aria-label="เลือกรถตัดอ้อย"
                 class="w-full bg-slate-800 border border-slate-600 rounded-xl px-2.5 py-1 text-[13px] font-bold text-white focus:outline-none focus:border-cyan-400">
           <option value="">🚜 ภาพรวมรถตัดทั้งหมด (80 คัน)</option>
         </select>
@@ -294,35 +580,35 @@
 
       <!-- ชิปสถานะรถตัด -->
       <div class="flex flex-wrap gap-1.5">
-        <button onclick="setFilter('all')" id="flt-all" class="flt-chip active" style="min-height:32px;padding:2px 10px;font-size:12px;">ทั้งหมด (<span id="cnt-all">0</span>)</button>
-        <button onclick="setFilter('วิ่ง')" id="flt-run" class="flt-chip text-emerald-300 border-emerald-500/60" style="min-height:32px;padding:2px 10px;font-size:12px;">วิ่ง (<span id="cnt-run">0</span>)</button>
-        <button onclick="setFilter('จอดติดเครื่อง')" id="flt-idle" class="flt-chip text-amber-300 border-amber-500/60" style="min-height:32px;padding:2px 10px;font-size:12px;">จอด (<span id="cnt-idle">0</span>)</button>
-        <button onclick="setFilter('in_plan')" id="flt-in" class="flt-chip text-cyan-300 border-cyan-500/60" style="min-height:32px;padding:2px 10px;font-size:12px;">ในแปลง (<span id="cnt-in">0</span>)</button>
-        <button onclick="setFilter('out_plan')" id="flt-out" class="flt-chip text-rose-300 border-rose-500/60" style="min-height:32px;padding:2px 10px;font-size:12px;">🚨 นอกแผน (<span id="cnt-out">0</span>)</button>
+        <button type="button" onclick="setFilter('all')" id="flt-all" class="flt-chip active">ทั้งหมด (<span id="cnt-all">0</span>)</button>
+        <button type="button" onclick="setFilter('วิ่ง')" id="flt-run" class="flt-chip text-emerald-300 border-emerald-500/60">วิ่ง (<span id="cnt-run">0</span>)</button>
+        <button type="button" onclick="setFilter('จอดติดเครื่อง')" id="flt-idle" class="flt-chip text-amber-300 border-amber-500/60">จอด (<span id="cnt-idle">0</span>)</button>
+        <button type="button" onclick="setFilter('in_plan')" id="flt-in" class="flt-chip text-cyan-300 border-cyan-500/60">ในแปลง (<span id="cnt-in">0</span>)</button>
+        <button type="button" onclick="setFilter('out_plan')" id="flt-out" class="flt-chip text-rose-300 border-rose-500/60">🚨 นอกแผน (<span id="cnt-out">0</span>)</button>
       </div>
 
       <!-- Legend แปลง -->
       <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-700/80">
-        <span class="legend-chip" style="border-color:#10b981;padding:2px 8px;font-size:11.5px;"><span class="legend-sw" style="border-color:#10b981;background:rgba(16,185,129,0.2);width:10px;height:10px;"></span>รอตัด</span>
-        <span class="legend-chip" style="border-color:#3b82f6;padding:2px 8px;font-size:11.5px;"><span class="legend-sw" style="border-color:#3b82f6;background:#2563eb;width:10px;height:10px;"></span>จักรกลตัดเสร็จ</span>
-        <span class="legend-chip" style="border-color:#ef4444;padding:2px 8px;font-size:11.5px;"><span class="legend-sw" style="border-color:#ef4444;background:#dc2626;width:10px;height:10px;"></span>ผู้รับเหมาตัดเสร็จ</span>
+        <span class="legend-chip" style="border-color:#10b981;padding:2px 8px;font-size:12px;"><span class="legend-sw" style="border-color:#10b981;background:rgba(16,185,129,0.2);width:10px;height:10px;"></span>รอตัด</span>
+        <span class="legend-chip" style="border-color:#3b82f6;padding:2px 8px;font-size:12px;"><span class="legend-sw" style="border-color:#3b82f6;background:#2563eb;width:10px;height:10px;"></span>จักรกลตัดเสร็จ</span>
+        <span class="legend-chip" style="border-color:#ef4444;padding:2px 8px;font-size:12px;"><span class="legend-sw" style="border-color:#ef4444;background:#dc2626;width:10px;height:10px;"></span>ผู้รับเหมาตัดเสร็จ</span>
       </div>
     </aside>
 
-    <!-- แจ้งเตือน & แบนเนอร์กลุ่มที่เลือก (แสดงเฉพาะเมื่อมี) -->
-    <div class="absolute top-14 right-2 z-[990] max-w-md space-y-1.5 pointer-events-none">
+    <!-- แจ้งเตือน & แบนเนอร์กลุ่มที่เลือก (แสดงเฉพาะเมื่อมี พ้นขอบบนไอโฟน) -->
+    <div id="map-alerts-wrap" class="absolute top-[calc(3.6rem+env(safe-area-inset-top))] left-2 right-2 z-[990] max-w-md mx-auto space-y-1.5 pointer-events-none">
       <div class="pointer-events-auto space-y-1.5 map-ui">
 
-        <!-- สถานะโหลด/ผิดพลาดบนแผนที่ -->
+        <!-- สถานะโหลด/ผิดพลาด/ออฟไลน์บนแผนที่ -->
         <div id="map-status-banner" class="hidden bg-slate-900/95 border border-amber-500/70 rounded-xl px-3 py-2 text-[13px] text-amber-200 shadow-lg flex items-center justify-between gap-2">
           <span id="map-status-text" class="font-bold"></span>
-          <button onclick="refreshAllData()" class="bg-amber-500 text-slate-950 px-3 rounded-lg text-[13px] font-extrabold shrink-0">ลองใหม่</button>
+          <button type="button" id="map-status-retry" onclick="refreshAllData()" class="bg-amber-500 text-slate-950 px-3 rounded-lg text-[13px] font-extrabold shrink-0">ลองใหม่</button>
         </div>
 
         <!-- แจ้งเตือนรถตัดนอกแผนบนหน้าจอแผนที่ -->
         <div id="out-of-plan-alert" class="hidden bg-rose-950/95 border-2 border-rose-500 rounded-xl px-3 py-2 text-[13px] text-rose-100 shadow-lg flex items-center justify-between gap-2">
           <span id="out-alert-text" class="font-bold truncate"></span>
-          <button onclick="setFilter('out_plan')" class="bg-rose-600 text-white px-3 rounded-lg text-[13px] font-extrabold shrink-0">ดูรถ</button>
+          <button type="button" onclick="setFilter('out_plan')" class="bg-rose-600 text-white px-3 rounded-lg text-[13px] font-extrabold shrink-0">ดูรถ</button>
         </div>
 
         <!-- แบนเนอร์เมื่อเลือกกลุ่มรถ -->
@@ -332,7 +618,7 @@
               <div id="sb-title" class="text-[15px] font-extrabold text-cyan-300 truncate"></div>
               <div id="sb-sub" class="text-[13px] text-slate-200 truncate"></div>
             </div>
-            <button onclick="clearSelection()" class="bg-slate-700 active:bg-slate-600 text-white px-3.5 rounded-xl text-[13px] font-extrabold shrink-0">✕ ล้าง</button>
+            <button type="button" onclick="clearSelection()" class="bg-slate-700 active:bg-slate-600 text-white px-3.5 rounded-xl text-[13px] font-extrabold shrink-0">✕ ล้าง</button>
           </div>
           <div id="sb-progress" class="flex flex-wrap gap-1.5 pt-1.5 border-t border-slate-700/80 text-[13px]"></div>
         </div>
@@ -340,58 +626,64 @@
     </div>
 
     <!-- แบนเนอร์ผลตรวจตำแหน่งของฉัน (งานที่ 6) -->
-    <div id="my-loc-banner" class="hidden">
+    <div id="my-loc-banner" class="hidden" role="status" aria-live="polite">
       <div class="flex items-start justify-between gap-2">
         <div id="my-loc-content" class="min-w-0 space-y-1 text-[14px] text-white"></div>
-        <button onclick="closeMyLocBanner()" aria-label="ปิดแถบตำแหน่ง" class="bg-slate-800 border border-slate-600 text-white px-3 rounded-xl text-[13px] font-extrabold shrink-0">✕</button>
+        <button type="button" onclick="closeMyLocBanner()" aria-label="ปิดแถบตำแหน่ง" class="bg-slate-800 border border-slate-600 text-white px-3 rounded-xl text-[13px] font-extrabold shrink-0">✕</button>
       </div>
     </div>
 
     <!-- ปุ่มลอย "ตำแหน่งของฉัน" มุมขวาล่างเหนือ bottom nav -->
-    <button id="btn-locate-me" onclick="locateMyPosition()" aria-label="ตำแหน่งของฉัน">
+    <button type="button" id="btn-locate-me" onclick="locateMyPosition()" aria-label="ตำแหน่งของฉัน">
       📍 ตำแหน่งของฉัน
     </button>
   </main>
 
   <!-- ================= TAB 3: รายการรถ (รายคัน แยกโซน) ================= -->
-  <main id="page-list" class="tab-page p-4 pt-[max(1rem,env(safe-area-inset-top))] space-y-3">
-    <div class="flex items-center justify-between gap-2">
-      <h1 class="text-[21px] font-extrabold text-white tracking-tight">📋 รายการรถตัดอ้อย</h1>
-      <span id="list-count-badge" class="text-[14px] bg-cyan-500/20 text-cyan-300 px-3 py-1 rounded-full font-bold">80 คัน</span>
+  <main id="page-list" class="tab-page">
+    <div class="page-inner space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h1 class="text-[21px] font-extrabold text-white tracking-tight">📋 รายการรถตัดอ้อย</h1>
+        <span id="list-count-badge" class="text-[14px] bg-cyan-500/20 text-cyan-300 px-3 py-1 rounded-full font-bold">80 คัน</span>
+      </div>
+
+      <div id="list-status-banner" class="hidden bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-[13px] text-slate-200 flex items-center justify-between gap-2">
+        <span id="list-status-text">⏳ กำลังโหลดข้อมูล...</span>
+        <button type="button" id="list-retry-btn" onclick="refreshAllData()" class="hidden bg-emerald-600 text-white px-3 rounded-lg text-[13px] font-bold">ลองใหม่</button>
+      </div>
+
+      <div id="list-filters-bar" class="list-filters-bar">
+        <div class="list-selects">
+          <select id="filter-manager" onchange="onManagerFilterChange()" aria-label="กรองตามรองผู้จัดการ"
+                  class="btn-primary-touch bg-slate-800 border-2 border-slate-700 rounded-xl px-3 text-[14px] font-semibold text-white focus:outline-none focus:border-cyan-400">
+            <option value="">⭐ รองผู้จัดการ: ทั้งหมด</option>
+          </select>
+          <select id="filter-supervisor" onchange="renderVehicleListTab()" aria-label="กรองตามหัวหน้าหน่วย"
+                  class="btn-primary-touch bg-slate-800 border-2 border-slate-700 rounded-xl px-3 text-[14px] font-semibold text-white focus:outline-none focus:border-cyan-400">
+            <option value="">👤 หัวหน้าหน่วย: ทั้งหมด</option>
+          </select>
+        </div>
+
+        <input type="text" id="vehicle-search" oninput="renderVehicleListTab()" placeholder="🔍 ค้นหาเบอร์รถ เช่น J4, T36, CASE..." aria-label="ค้นหาเบอร์รถ"
+               class="btn-primary-touch w-full bg-slate-800 border-2 border-slate-700 rounded-xl px-3.5 text-[15px] text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
+      </div>
+
+      <div id="vehicle-cards-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 pb-6"></div>
     </div>
-
-    <div id="list-status-banner" class="hidden bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-[13px] text-slate-200 flex items-center justify-between gap-2">
-      <span id="list-status-text">⏳ กำลังโหลดข้อมูล...</span>
-      <button id="list-retry-btn" onclick="refreshAllData()" class="hidden bg-emerald-600 text-white px-3 rounded-lg text-[13px] font-bold">ลองใหม่</button>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-      <select id="filter-manager" onchange="onManagerFilterChange()"
-              class="btn-primary-touch bg-slate-800 border-2 border-slate-700 rounded-xl px-3 text-[14px] font-semibold text-white focus:outline-none focus:border-cyan-400">
-        <option value="">⭐ รองผู้จัดการ: ทั้งหมด</option>
-      </select>
-      <select id="filter-supervisor" onchange="renderVehicleListTab()"
-              class="btn-primary-touch bg-slate-800 border-2 border-slate-700 rounded-xl px-3 text-[14px] font-semibold text-white focus:outline-none focus:border-cyan-400">
-        <option value="">👤 หัวหน้าหน่วย: ทั้งหมด</option>
-      </select>
-    </div>
-
-    <input type="text" id="vehicle-search" oninput="renderVehicleListTab()" placeholder="🔍 ค้นหาเบอร์รถ เช่น J4, T36, CASE..."
-           class="btn-primary-touch w-full bg-slate-800 border-2 border-slate-700 rounded-xl px-3.5 text-[15px] text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
-
-    <div id="vehicle-cards-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 pb-6"></div>
 
     <!-- Modal แสดงรายละเอียดแปลงทั้งหมดของรถคันที่เลือก (ในหน้ารายการรถ) -->
-    <div id="vehicle-plots-modal" class="hidden fixed inset-0 z-[1500] bg-slate-950/95 flex flex-col pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(84px+env(safe-area-inset-bottom))]">
+    <div id="vehicle-plots-backdrop" class="hidden" onclick="closeVehiclePlotsModal()"></div>
+    <div id="vehicle-plots-modal" role="dialog" aria-modal="true" aria-labelledby="vpm-title"
+         class="hidden fixed inset-0 z-[1500] bg-slate-950/95 flex flex-col pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(84px+env(safe-area-inset-bottom))]">
       <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900">
         <div class="min-w-0">
           <h3 id="vpm-title" class="text-[18px] font-extrabold text-cyan-300 truncate">🚜 รายละเอียดแปลง</h3>
           <p id="vpm-sub" class="text-[13px] text-slate-300"></p>
         </div>
-        <button onclick="closeVehiclePlotsModal()" class="btn-primary-touch bg-slate-800 border-2 border-slate-600 text-white px-4 rounded-xl text-[14px] font-extrabold shrink-0">✕ ปิด</button>
+        <button type="button" id="vpm-close-btn" onclick="closeVehiclePlotsModal()" class="btn-primary-touch bg-slate-800 border-2 border-slate-600 text-white px-4 rounded-xl text-[14px] font-extrabold shrink-0">✕ ปิด</button>
       </div>
       <div class="px-4 py-2.5 bg-slate-900/70 border-b border-slate-800 space-y-2">
-        <input type="text" id="vpm-search" oninput="filterVehiclePlotsModal()" placeholder="🔍 ค้นหารหัสแปลง, ชื่อแปลง, ชาวไร่..."
+        <input type="text" id="vpm-search" oninput="filterVehiclePlotsModal()" placeholder="🔍 ค้นหารหัสแปลง, ชื่อแปลง, ชาวไร่..." aria-label="ค้นหาแปลงในรถคันนี้"
                class="btn-primary-touch w-full bg-slate-800 border-2 border-slate-700 rounded-xl px-3.5 text-[15px] text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
         <div class="flex flex-wrap gap-2">
           <span class="legend-chip" style="border-color:#10b981"><span class="legend-sw" style="border-color:#10b981;background:rgba(16,185,129,0.2)"></span>รอตัด</span>
@@ -405,26 +697,26 @@
 
   <!-- ================= BOTTOM SHEET: ตัวเลือกรถแบบโซน (งานที่ 4) ================= -->
   <div id="harvester-sheet-backdrop" class="hidden" onclick="closeHarvesterSheet()"></div>
-  <section id="harvester-sheet" class="hidden" aria-label="เลือกรถตัดตามโซน">
-    <div class="flex justify-center pt-2.5 pb-1">
+  <section id="harvester-sheet" class="hidden" role="dialog" aria-modal="true" aria-label="เลือกรถตัดตามโซน">
+    <div class="sheet-handle flex justify-center pt-2.5 pb-1">
       <div class="w-12 h-1.5 rounded-full bg-slate-600"></div>
     </div>
-    <div class="px-4 pb-3 border-b border-slate-800 space-y-2">
+    <div class="px-4 pt-2 pb-3 border-b border-slate-800 space-y-2">
       <div class="grid grid-cols-2 gap-2">
-        <select id="sheet-filter-manager" onchange="onSheetManagerChange()"
+        <select id="sheet-filter-manager" onchange="onSheetManagerChange()" aria-label="กรองตามรองผู้จัดการในหน้าต่างเลือกรถ"
                 class="btn-primary-touch bg-slate-800 border-2 border-slate-600 rounded-xl px-2.5 text-[13px] font-semibold text-white focus:outline-none focus:border-cyan-400">
           <option value="">⭐ รองผู้จัดการ: ทั้งหมด</option>
         </select>
-        <select id="sheet-filter-supervisor" onchange="renderHarvesterSheet()"
+        <select id="sheet-filter-supervisor" onchange="renderHarvesterSheet()" aria-label="กรองตามหัวหน้าหน่วยในหน้าต่างเลือกรถ"
                 class="btn-primary-touch bg-slate-800 border-2 border-slate-600 rounded-xl px-2.5 text-[13px] font-semibold text-white focus:outline-none focus:border-cyan-400">
           <option value="">👤 หัวหน้าหน่วย: ทั้งหมด</option>
         </select>
       </div>
       <div class="flex items-center gap-2">
-        <input type="text" id="sheet-vehicle-search" oninput="renderHarvesterSheet()"
+        <input type="text" id="sheet-vehicle-search" oninput="renderHarvesterSheet()" aria-label="ค้นหาเบอร์รถ"
                placeholder="🔍 ค้นหาเบอร์รถ เช่น J4, T36, CASE..."
                class="btn-primary-touch flex-1 bg-slate-800 border-2 border-slate-600 rounded-xl px-3.5 text-[15px] text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
-        <button onclick="closeHarvesterSheet()" aria-label="ปิดหน้าต่างเลือกรถ"
+        <button type="button" id="sheet-close-btn" onclick="closeHarvesterSheet()" aria-label="ปิดหน้าต่างเลือกรถ"
                 class="btn-primary-touch w-12 bg-slate-800 border-2 border-slate-600 text-white rounded-xl text-[18px] font-extrabold shrink-0 flex items-center justify-center">
           ✕
         </button>
@@ -433,39 +725,282 @@
     <div id="harvester-sheet-list" class="flex-1 overflow-y-auto p-3.5 space-y-3"></div>
   </section>
 
-  <!-- แจ้งเตือนเมื่อมีอัปเดตเวอร์ชันใหม่ -->
-  <div id="pwa-update-banner" class="hidden fixed left-3 right-3 z-[2000] bg-emerald-700 border border-emerald-400 text-white px-3.5 py-2.5 rounded-2xl shadow-2xl flex items-center justify-between text-xs" style="bottom: calc(92px + env(safe-area-inset-bottom));">
+  <!-- แจ้งเตือนเมื่อมีอัปเดตเวอร์ชันใหม่ (วางสูงกว่าปุ่มตำแหน่งของฉันเพื่อไม่ให้บังกัน) -->
+  <div id="pwa-update-banner" class="hidden fixed left-3 right-3 z-[2000] bg-emerald-700 border border-emerald-400 text-white px-3.5 py-2 rounded-2xl shadow-2xl flex items-center justify-between gap-2 text-xs" style="bottom: calc(var(--bnav-h) + 76px);">
     <span class="font-bold">✨ มีอัปเดตเวอร์ชันใหม่แล้ว!</span>
-    <button onclick="window.location.reload()" class="bg-white text-emerald-900 px-3 py-1 rounded-xl font-extrabold shadow">กดยืนยันเพื่ออัปเดต</button>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" onclick="window.location.reload()" class="bg-white text-emerald-900 px-3 rounded-xl font-extrabold shadow">อัปเดต</button>
+      <button type="button" onclick="document.getElementById('pwa-update-banner').classList.add('hidden')" aria-label="ปิดแถบแจ้งเตือนอัปเดต" style="min-width:44px;" class="bg-emerald-900/70 text-white rounded-xl font-bold flex items-center justify-center">✕</button>
+    </div>
+  </div>
+
+  <!-- แจ้งเตือนสั้นเมื่อติดตั้งแอปสำเร็จ -->
+  <div id="pwa-install-toast" class="hidden" role="status" aria-live="polite"></div>
+
+  <!-- แผงวิธีติดตั้งแอป (iPhone / Android รุ่นเก่า / LINE / Facebook) -->
+  <div id="pwa-install-backdrop" class="hidden" onclick="closeInstallModal()"></div>
+  <div id="pwa-install-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title" tabindex="-1">
+    <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900 rounded-t-2xl">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img src="icons/icon-192.png" alt="" width="36" height="36" class="w-9 h-9 rounded-xl shrink-0" />
+        <div class="min-w-0">
+          <h3 id="pwa-install-title" class="text-[16px] font-extrabold text-emerald-300 leading-tight">วิธีติดตั้งแอป PS Fleet</h3>
+          <p id="pwa-install-platform-sub" class="text-[12px] text-slate-300">เพิ่มไอคอนไว้ที่หน้าจอหลัก</p>
+        </div>
+      </div>
+      <button type="button" id="pwa-install-close" onclick="closeInstallModal()" aria-label="ปิดหน้าต่างวิธีติดตั้ง" style="min-width:44px;"
+              class="bg-slate-800 border border-slate-600 text-white px-3 rounded-xl text-[14px] font-extrabold shrink-0">✕ ปิด</button>
+    </div>
+    <div id="pwa-install-steps" class="p-4 space-y-2.5 text-[14px] text-slate-100"></div>
+    <div class="px-4 pb-4 pt-1 flex justify-end">
+      <button type="button" onclick="closeInstallModal()" class="w-full btn-primary-touch bg-emerald-600 text-white rounded-xl text-[14px] font-extrabold">เข้าใจแล้ว</button>
+    </div>
   </div>
 
   <!-- ================= BOTTOM NAVIGATION (3 ICONS) ================= -->
-  <nav id="bottom-nav">
-    <button onclick="switchTab('home')" id="nav-home" class="nav-btn active">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+  <nav id="bottom-nav" aria-label="แถบนำทางล่าง">
+    <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-btn active" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
       <span>หน้าแรก</span>
     </button>
-    <button onclick="switchTab('map')" id="nav-map" class="nav-btn">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>
+    <button type="button" onclick="switchTab('map')" id="nav-map" class="nav-btn">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>
       <span>แผนที่</span>
     </button>
-    <button onclick="switchTab('list')" id="nav-list" class="nav-btn">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+    <button type="button" onclick="switchTab('list')" id="nav-list" class="nav-btn">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
       <span>รายการรถ</span>
     </button>
   </nav>
 
   <script>
-    // ================= 1. Tab Switching =================
-    function switchTab(tab) {
-      ['home', 'map', 'list'].forEach(t => {
-        document.getElementById('page-' + t).classList.toggle('active', t === tab);
-        document.getElementById('nav-' + t).classList.toggle('active', t === tab);
-      });
-      if (tab === 'map') {
-        setTimeout(() => { map.invalidateSize(); }, 100);
+    // ================= 0. App Config, Timeout Fetch, Storage & Lazy Loader =================
+    const APP_CONFIG = {
+      GAS_FLEET_URL: 'https://script.google.com/macros/s/AKfycbxslfNUE9oNL36lpkqtDTCpDTYlvdbYtrVspbZ98AeCXxKRydBqCOpkfoZDuwnUcoNc/exec',
+      GAS_TONS_URL: 'https://script.google.com/macros/s/AKfycbxHhi0qWohkxNZ53mlOC8N5uK4OR_6jerLl9AxcC_kFMGQYZMioHAaQnBtgzABeJ-HK/exec',
+      GPS_POLL_MS: 60000,
+      REQUEST_TIMEOUT_MS: 12000,
+      STALE_AFTER_MS: 180000
+    };
+
+    const LAST_SYNC_KEY = 'ps_last_sync_v1';
+    const FLEET_CACHE_KEY = 'ps_fleet_cache_v1';
+    let lastSync = { fleet: 0, sheet: 0, tons: 0 };
+    try {
+      const saved = JSON.parse(localStorage.getItem(LAST_SYNC_KEY) || '{}');
+      if (saved && typeof saved === 'object') {
+        lastSync = {
+          fleet: Number(saved.fleet) || 0,
+          sheet: Number(saved.sheet) || 0,
+          tons: Number(saved.tons) || 0
+        };
+      }
+    } catch (e) {}
+
+    function saveLastSync(source) {
+      if (source) lastSync[source] = Date.now();
+      try { localStorage.setItem(LAST_SYNC_KEY, JSON.stringify(lastSync)); } catch (e) {}
+      updateFreshnessUI();
+    }
+
+    function saveFleetCache(list) {
+      try {
+        localStorage.setItem(FLEET_CACHE_KEY, JSON.stringify({
+          savedAt: Date.now(),
+          vehicles: Array.isArray(list) ? list : []
+        }));
+      } catch (e) {}
+    }
+
+    function loadFleetCache() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(FLEET_CACHE_KEY) || 'null');
+        if (raw && Array.isArray(raw.vehicles)) return raw;
+      } catch (e) {}
+      return null;
+    }
+
+    async function fetchWithTimeout(url, options, ms) {
+      options = options || {};
+      ms = ms || APP_CONFIG.REQUEST_TIMEOUT_MS;
+      if (typeof AbortController === 'undefined') {
+        return await fetch(url, options);
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try {
+        return await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
+      } finally {
+        clearTimeout(timer);
       }
     }
+
+    function fmtClock(ts, withSec = true) {
+      if (!ts) return '-';
+      const d = new Date(ts);
+      const opts = withSec
+        ? { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }
+        : { hour: '2-digit', minute: '2-digit', hour12: false };
+      return d.toLocaleTimeString('th-TH', opts);
+    }
+
+    let lastFetchErrorMsg = '';
+    function updateFreshnessUI() {
+      const fleetTs = lastSync.fleet || 0;
+      const ageMs = fleetTs ? (Date.now() - fleetTs) : Infinity;
+      const isOffline = !navigator.onLine;
+      const syncEl = document.getElementById('home-sync-time');
+      const topSync = document.getElementById('topnav-sync-time');
+      const railSync = document.getElementById('rail-sync-time');
+      const gpsState = document.getElementById('home-gps-state');
+      const errBanner = document.getElementById('home-error-banner');
+      const errText = document.getElementById('home-error-text');
+      const mapStatus = document.getElementById('map-status-banner');
+      const mapStatusText = document.getElementById('map-status-text');
+
+      let msg = '⏳ กำลังโหลดข้อมูล...';
+      let shortMsg = '⏳ กำลังโหลด...';
+      let cls = 'text-[13px] text-slate-300 mt-0.5';
+
+      if (isOffline) {
+        const hhmm = fleetTs ? fmtClock(fleetTs, false) : '-';
+        msg = fleetTs
+          ? `📴 ออฟไลน์ · ข้อมูลรถล่าสุด ${fmtClock(fleetTs, true)}`
+          : '📴 ออฟไลน์ · ยังไม่มีข้อมูลรถในเครื่อง';
+        shortMsg = fleetTs ? `📴 ออฟไลน์ (${hhmm})` : '📴 ออฟไลน์';
+        cls = 'text-[13px] text-amber-300 font-bold mt-0.5';
+        if (gpsState) gpsState.innerText = fleetTs ? `🟠 ออฟไลน์ (${hhmm})` : '🔴 ออฟไลน์';
+        if (errBanner && errText) {
+          errText.innerText = fleetTs
+            ? `📴 ออฟไลน์: กำลังแสดงข้อมูลล่าสุดเมื่อ ${hhmm}`
+            : '📴 ออฟไลน์: ยังไม่มีข้อมูลแคชล่าสุด';
+          errBanner.classList.remove('hidden');
+        }
+        if (mapStatus && mapStatusText) {
+          mapStatusText.innerText = fleetTs
+            ? `📴 ออฟไลน์: กำลังแสดงข้อมูลเมื่อ ${hhmm} (ภาพแผนที่ดาวเทียมต้องใช้อินเทอร์เน็ต)`
+            : '📴 ออฟไลน์: ภาพแผนที่ดาวเทียมต้องใช้อินเทอร์เน็ต';
+          mapStatus.classList.remove('hidden');
+        }
+      } else if (fleetTs > 0 && ageMs > APP_CONFIG.STALE_AFTER_MS) {
+        const mins = Math.max(3, Math.floor(ageMs / 60000));
+        msg = `ข้อมูลรถล่าสุด ${fmtClock(fleetTs, true)} · ⚠️ ข้อมูลอาจไม่สด (เก่า ${mins} นาที)`;
+        shortMsg = `⚠️ เก่า ${mins} นาที (${fmtClock(fleetTs, false)})`;
+        cls = 'text-[13px] text-amber-400 font-bold mt-0.5';
+        if (gpsState) gpsState.innerText = `🟠 ข้อมูลอาจไม่สด (${mins} นาที)`;
+      } else if (fleetTs > 0) {
+        msg = `ข้อมูลรถล่าสุด ${fmtClock(fleetTs, true)} · GPS รถตัด ${vehicles.length} คัน`;
+        shortMsg = `🟢 ${fmtClock(fleetTs, true)} (${vehicles.length} คัน)`;
+        if (gpsState) gpsState.innerText = `🟢 เชื่อมต่อแล้ว (${fmtClock(fleetTs, true)})`;
+      }
+
+      if (syncEl) {
+        syncEl.className = cls;
+        syncEl.innerText = msg;
+      }
+      if (topSync) topSync.innerText = shortMsg;
+      if (railSync) railSync.innerText = msg;
+
+      if (!isOffline && !lastFetchErrorMsg) {
+        if (errBanner) errBanner.classList.add('hidden');
+        if (mapStatus) mapStatus.classList.add('hidden');
+      }
+    }
+
+    let plansAllPromise = null;
+    function ensurePlansAllLoaded() {
+      if (window._PLANS_ALL_DATA) return Promise.resolve(window._PLANS_ALL_DATA);
+      if (plansAllPromise) return plansAllPromise;
+      plansAllPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'data/plans_all.js';
+        s.async = true;
+        s.onload = () => {
+          if (window._PLANS_ALL_DATA) resolve(window._PLANS_ALL_DATA);
+          else {
+            plansAllPromise = null;
+            reject(new Error('plans_all loaded without data'));
+          }
+        };
+        s.onerror = () => {
+          plansAllPromise = null;
+          reject(new Error('Failed to load data/plans_all.js'));
+        };
+        document.head.appendChild(s);
+      });
+      return plansAllPromise;
+    }
+
+    function showMapBannerMessage(msg) {
+      const mapStatus = document.getElementById('map-status-banner');
+      const mapStatusText = document.getElementById('map-status-text');
+      if (mapStatus && mapStatusText) {
+        mapStatusText.innerText = msg;
+        mapStatus.classList.remove('hidden');
+      }
+    }
+
+    function refreshPlotsWithAllData() {
+      return ensurePlansAllLoaded().then(() => {
+        matchVehiclePlots();
+        updateCounters();
+        renderMarkers();
+      });
+    }
+
+    // ================= 1. Tab Switching & Hash Routing =================
+    const VALID_TABS = ['home', 'map', 'list'];
+    function getTabFromHash() {
+      const raw = (location.hash || '').replace(/^#/, '').split('?')[0].trim().toLowerCase();
+      return VALID_TABS.includes(raw) ? raw : 'home';
+    }
+
+    function switchTab(tab, opts = {}) {
+      const targetTab = VALID_TABS.includes(tab) ? tab : 'home';
+      VALID_TABS.forEach(t => {
+        const isActive = t === targetTab;
+        const pageEl = document.getElementById('page-' + t);
+        if (pageEl) pageEl.classList.toggle('active', isActive);
+        ['nav-', 'topnav-', 'rail-'].forEach(prefix => {
+          const btn = document.getElementById(prefix + t);
+          if (!btn) return;
+          btn.classList.toggle('active', isActive);
+          if (isActive) btn.setAttribute('aria-current', 'page');
+          else btn.removeAttribute('aria-current');
+        });
+      });
+      document.body.dataset.tab = targetTab;
+      if (!opts.fromHash) {
+        const nextHash = '#' + targetTab;
+        if (location.hash !== nextHash) {
+          history.pushState({ tab: targetTab }, '', nextHash);
+        }
+      }
+      if (targetTab === 'map') {
+        setTimeout(() => { map.invalidateSize(); }, 120);
+      }
+    }
+
+    window.addEventListener('hashchange', () => switchTab(getTabFromHash(), { fromHash: true }));
+    window.addEventListener('popstate', () => switchTab(getTabFromHash(), { fromHash: true }));
+
+    const mqMapDesktop = window.matchMedia('(min-width: 1024px)');
+    const mqTablet = window.matchMedia('(min-width: 768px)');
+    const mqDesktop = window.matchMedia('(min-width: 1280px)');
+    function addMqChangeListener(mq, fn) {
+      if (!mq) return;
+      if (typeof mq.addEventListener === 'function') mq.addEventListener('change', fn);
+      else if (typeof mq.addListener === 'function') mq.addListener(fn);
+    }
+    function invalidateMapIfVisible() {
+      const mapPage = document.getElementById('page-map');
+      if (mapPage && mapPage.classList.contains('active')) {
+        setTimeout(() => { map.invalidateSize(); }, 120);
+      }
+    }
+    addMqChangeListener(mqMapDesktop, invalidateMapIfVisible);
+    addMqChangeListener(mqTablet, invalidateMapIfVisible);
+    addMqChangeListener(mqDesktop, invalidateMapIfVisible);
 
     // ================= 2. Map & Plots =================
     const map = L.map('map', { zoomControl: false }).setView([16.65, 100.25], 10);
@@ -501,12 +1036,15 @@
       else if (targetPlotsLayer) targetPlotsLayer.setStyle(getPlotStyle);
 
       // ซิงค์ขึ้น Google Sheet ผ่าน Google Apps Script (GAS)
-      const GAS_URL = 'https://script.google.com/macros/s/AKfycbxslfNUE9oNL36lpkqtDTCpDTYlvdbYtrVspbZ98AeCXxKRydBqCOpkfoZDuwnUcoNc/exec';
-      fetch(GAS_URL, {
+      fetchWithTimeout(APP_CONFIG.GAS_FLEET_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ code, status: statusText, cutter: cutterText })
-      }).catch(() => {});
+      }).then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+      }).catch(() => {
+        showMapBannerMessage('⚠️ บันทึกขึ้น Google Sheet ไม่สำเร็จ (เก็บไว้ในเครื่องแล้ว)');
+      });
     };
 
     function populateTeamFilters(rows) {
@@ -580,13 +1118,14 @@
       const feats = (window._PLANS_TARGET_DATA && window._PLANS_TARGET_DATA.features) || [];
       const groupStats = {};
       feats.forEach(f => {
-        const g = (f.properties?.g || '').toUpperCase();
+        const props = f && f.properties ? f.properties : {};
+        const g = (props.g || '').toUpperCase();
         if (!g) return;
         if (!groupStats[g]) groupStats[g] = { cnt: 0, area: 0, mCnt: 0, mArea: 0, cCnt: 0, cArea: 0 };
-        const a = parseFloat(f.properties?.a || 0);
+        const a = parseFloat(props.a || 0);
         groupStats[g].cnt++;
         groupStats[g].area += a;
-        const d = harvestedMap[f.properties?.c];
+        const d = harvestedMap[props.c];
         if (d) {
           if (d.by === 'machine') { groupStats[g].mCnt++; groupStats[g].mArea += a; }
           else { groupStats[g].cCnt++; groupStats[g].cArea += a; }
@@ -622,30 +1161,30 @@
           const sRemArea = Math.max(0, sData.area - sData.mArea - sData.cArea);
           const sDonePct = sData.area > 0 ? Math.min(100, ((sData.mArea + sData.cArea) / sData.area) * 100) : 0;
           return `<div class="bg-slate-900/85 border border-slate-700/70 p-2.5 rounded-xl mt-2 space-y-2">
-            <div class="flex justify-between items-center font-bold text-slate-100">
-              <span>👤 ${sup} <span class="text-[11px] text-slate-400">(${sData.groups.length} คัน)</span></span>
-              <span class="text-[12px] text-cyan-300">${sData.cnt} แปลง (${fmt(sData.area)} ไร่) · ${sDonePct.toFixed(1)}%</span>
+            <div class="flex flex-wrap justify-between items-baseline gap-x-2 gap-y-0.5 font-bold text-slate-100">
+              <span>👤 ${sup} <span class="text-[11px] text-slate-400 whitespace-nowrap">(${sData.groups.length} คัน)</span></span>
+              <span class="text-[12px] text-cyan-300 whitespace-nowrap">${sData.cnt} แปลง (${fmt(sData.area)} ไร่) · ${sDonePct.toFixed(1)}%</span>
             </div>
             <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
               <div class="h-full bg-gradient-to-r from-blue-500 to-emerald-400" style="width:${sDonePct}%"></div>
             </div>
-            <div class="grid grid-cols-4 gap-1.5 text-center text-[11px]">
-              <div class="bg-amber-950/45 border border-amber-500/30 rounded-lg py-1 px-1">
+            <div class="team-stats-grid text-center text-[11px]">
+              <div class="bg-amber-950/45 border border-amber-500/30 rounded-lg py-1.5 px-1.5">
                 <div class="text-amber-300">⏳ เหลือ</div>
                 <div class="font-extrabold text-amber-400 text-[13px]">${fmt(sRemArea)} ไร่</div>
                 <div class="text-[10px] text-slate-300">${sRemCnt} แปลง</div>
               </div>
-              <div class="bg-emerald-950/45 border border-emerald-500/30 rounded-lg py-1 px-1">
+              <div class="bg-emerald-950/45 border border-emerald-500/30 rounded-lg py-1.5 px-1.5">
                 <div class="text-emerald-300">⚖️ ตัน</div>
                 <div class="font-extrabold text-emerald-400 text-[13px]">${sData.tons.toLocaleString(undefined,{maximumFractionDigits:1})}</div>
                 <div class="text-[10px] text-slate-300">ตัน</div>
               </div>
-              <div class="bg-blue-950/45 border border-blue-500/30 rounded-lg py-1 px-1">
+              <div class="bg-blue-950/45 border border-blue-500/30 rounded-lg py-1.5 px-1.5">
                 <div class="text-blue-300">🚜 รถตัด</div>
                 <div class="font-extrabold text-white text-[13px]">${fmt(sData.mArea)} ไร่</div>
                 <div class="text-[10px] text-slate-300">${sData.mCnt} แปลง</div>
               </div>
-              <div class="bg-red-950/45 border border-red-500/30 rounded-lg py-1 px-1">
+              <div class="bg-red-950/45 border border-red-500/30 rounded-lg py-1.5 px-1.5">
                 <div class="text-red-300">👷 ผู้รับเหมา</div>
                 <div class="font-extrabold text-white text-[13px]">${fmt(sData.cArea)} ไร่</div>
                 <div class="text-[10px] text-slate-300">${sData.cCnt} แปลง</div>
@@ -657,9 +1196,9 @@
         const mMPct = mData.area > 0 ? Math.min(100, (mData.mArea / mData.area) * 100) : 0;
         const mCPct = mData.area > 0 ? Math.min(100 - mMPct, (mData.cArea / mData.area) * 100) : 0;
         return `<div class="bg-slate-900/60 border border-slate-700/80 rounded-2xl p-3 space-y-2.5">
-          <div class="flex items-center gap-3 pb-2 border-b border-slate-700/70">
+          <div class="flex items-start gap-3 pb-2 border-b border-slate-700/70">
             <div class="relative w-14 h-14 shrink-0 flex items-center justify-center">
-              <svg viewBox="0 0 36 36" class="w-14 h-14 -rotate-90">
+              <svg viewBox="0 0 36 36" class="w-14 h-14 -rotate-90" aria-hidden="true">
                 <circle cx="18" cy="18" r="15.915" fill="none" stroke="#1e293b" stroke-width="4"></circle>
                 <circle cx="18" cy="18" r="15.915" fill="none" stroke="#3b82f6" stroke-width="4" stroke-dasharray="${mMPct.toFixed(2)} ${(100 - mMPct).toFixed(2)}" stroke-linecap="round"></circle>
                 <circle cx="18" cy="18" r="15.915" fill="none" stroke="#ef4444" stroke-width="4" stroke-dasharray="${mCPct.toFixed(2)} ${(100 - mCPct).toFixed(2)}" stroke-dashoffset="${(-mMPct).toFixed(2)}" stroke-linecap="round"></circle>
@@ -667,24 +1206,24 @@
               <div class="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold text-amber-300">${mDonePct.toFixed(1)}%</div>
             </div>
             <div class="flex-1 min-w-0">
-              <div class="flex justify-between items-center font-extrabold text-amber-300 text-[15px]">
-                <span class="truncate">⭐ ${mgr}</span>
-                <span class="text-white text-[13px] shrink-0">${mData.cnt} แปลง (${fmt(mData.area)} ไร่)</span>
+              <div class="flex flex-wrap justify-between items-baseline gap-x-2 gap-y-0.5 font-extrabold text-amber-300 text-[15px]">
+                <span class="min-w-0">⭐ ${mgr}</span>
+                <span class="text-white text-[13px] whitespace-nowrap">${mData.cnt} แปลง (${fmt(mData.area)} ไร่)</span>
               </div>
-              <div class="grid grid-cols-4 gap-1.5 text-center text-[11px] mt-1.5">
-                <div class="bg-amber-950/50 border border-amber-500/35 rounded-lg py-1">
+              <div class="team-stats-grid text-center text-[11px] mt-1.5">
+                <div class="bg-amber-950/50 border border-amber-500/35 rounded-lg py-1.5 px-1">
                   <div class="text-amber-300">⏳ เหลือ</div>
                   <div class="font-extrabold text-amber-400">${fmt(mRemArea)} ไร่</div>
                 </div>
-                <div class="bg-emerald-950/50 border border-emerald-500/35 rounded-lg py-1">
+                <div class="bg-emerald-950/50 border border-emerald-500/35 rounded-lg py-1.5 px-1">
                   <div class="text-emerald-300">⚖️ ตัน</div>
                   <div class="font-extrabold text-emerald-400">${mData.tons.toLocaleString(undefined,{maximumFractionDigits:1})}</div>
                 </div>
-                <div class="bg-blue-950/50 border border-blue-500/35 rounded-lg py-1">
+                <div class="bg-blue-950/50 border border-blue-500/35 rounded-lg py-1.5 px-1">
                   <div class="text-blue-300">🚜 รถตัด</div>
                   <div class="font-extrabold text-white">${fmt(mData.mArea)} ไร่</div>
                 </div>
-                <div class="bg-red-950/50 border border-red-500/35 rounded-lg py-1">
+                <div class="bg-red-950/50 border border-red-500/35 rounded-lg py-1.5 px-1">
                   <div class="text-red-300">👷 ผู้รับเหมา</div>
                   <div class="font-extrabold text-white">${fmt(mData.cArea)} ไร่</div>
                 </div>
@@ -706,7 +1245,6 @@
     }
 
     async function syncGoogleSheet() {
-      const GAS_URL = 'https://script.google.com/macros/s/AKfycbxslfNUE9oNL36lpkqtDTCpDTYlvdbYtrVspbZ98AeCXxKRydBqCOpkfoZDuwnUcoNc/exec';
       const listBanner = document.getElementById('list-status-banner');
       const listText = document.getElementById('list-status-text');
       const listRetry = document.getElementById('list-retry-btn');
@@ -716,13 +1254,14 @@
         if (listRetry) listRetry.classList.add('hidden');
       }
       try {
-        const res = await fetch(GAS_URL + '?_t=' + Date.now());
+        const res = await fetchWithTimeout(APP_CONFIG.GAS_FLEET_URL + '?_t=' + Date.now());
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         if (data && data.ok && data.plots) {
           // ยึดข้อมูลจาก Google Sheet เป็นหลัก เพื่อให้มือถือและเว็บตรงกัน 100%
           harvestedMap = data.plots;
           saveHarvested();
+          saveLastSync('sheet');
           updateDashboard();
           renderVehicleListTab();
           if (data.teamConfig) handleTeamConfig(data.teamConfig);
@@ -733,7 +1272,9 @@
       } catch (e) {
         if (listBanner) {
           listBanner.classList.remove('hidden');
-          listText.innerText = '⚠️ โหลดข้อมูล Google Sheet ไม่สำเร็จ (ใช้ข้อมูลล่าสุดในเครื่อง)';
+          listText.innerText = !navigator.onLine
+            ? '📴 ออฟไลน์: ใช้ข้อมูลสถานะแปลงล่าสุดในเครื่อง'
+            : '⚠️ โหลดข้อมูล Google Sheet ไม่สำเร็จ (ใช้ข้อมูลล่าสุดในเครื่อง)';
           if (listRetry) listRetry.classList.remove('hidden');
         }
       }
@@ -779,17 +1320,23 @@
         `).openPopup();
 
         if (!done) {
-          fetch(`https://api.open-meteo.com/v1/forecast?latitude=${cLat}&longitude=${cLng}&hourly=rain,soil_moisture_0_to_7cm&past_days=1&forecast_days=1&timezone=Asia/Bangkok`)
-            .then(r => r.json())
+          fetchWithTimeout(`https://api.open-meteo.com/v1/forecast?latitude=${cLat}&longitude=${cLng}&hourly=rain,soil_moisture_0_to_7cm&past_days=1&forecast_days=1&timezone=Asia/Bangkok`)
+            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(d => {
               const el = document.getElementById(`plot-risk-${p.c}`);
               if (!el) return;
-              const rain24 = (d.hourly?.rain || []).slice(-24).reduce((s, v) => s + (v || 0), 0);
-              const moist = (d.hourly?.soil_moisture_0_to_7cm || []).filter(v => v != null).slice(-1)[0] ?? 0;
+              const hourly = (d && d.hourly) ? d.hourly : {};
+              const rain24 = (hourly.rain || []).slice(-24).reduce((s, v) => s + (v || 0), 0);
+              const moistArr = (hourly.soil_moisture_0_to_7cm || []).filter(v => v != null);
+              const moistLast = moistArr.length ? moistArr[moistArr.length - 1] : null;
+              const moist = moistLast != null ? moistLast : 0;
               if (moist > 0.35 || rain24 > 20) el.innerHTML = `<span class="text-rose-400 font-bold">🔴 เสี่ยงติดหล่ม (ลงได้ 30%)</span>`;
               else if (moist > 0.25 || rain24 > 5) el.innerHTML = `<span class="text-amber-300 font-bold">🟡 ระวังจุดลุ่ม (ลงได้ 70%)</span>`;
               else el.innerHTML = `<span class="text-emerald-400 font-bold">🟢 ดินปกติ (ลงได้ 95%)</span>`;
-            }).catch(() => {});
+            }).catch(() => {
+              const el = document.getElementById(`plot-risk-${p.c}`);
+              if (el) el.innerText = '⚠️ เช็กความเสี่ยงอากาศไม่ได้';
+            });
         }
       });
     }
@@ -865,16 +1412,24 @@
       }
     }
 
+    let lastFocusedBeforeSheet = null;
     function openHarvesterSheet() {
+      lastFocusedBeforeSheet = document.activeElement;
       document.getElementById('sheet-vehicle-search').value = '';
       renderHarvesterSheet();
       document.getElementById('harvester-sheet-backdrop').classList.remove('hidden');
       document.getElementById('harvester-sheet').classList.remove('hidden');
+      const closeBtn = document.getElementById('sheet-close-btn');
+      if (closeBtn) closeBtn.focus();
     }
 
     function closeHarvesterSheet() {
       document.getElementById('harvester-sheet-backdrop').classList.add('hidden');
       document.getElementById('harvester-sheet').classList.add('hidden');
+      if (lastFocusedBeforeSheet && typeof lastFocusedBeforeSheet.focus === 'function') {
+        lastFocusedBeforeSheet.focus();
+      }
+      lastFocusedBeforeSheet = null;
     }
 
     function selectHarvesterFromSheet(code) {
@@ -885,9 +1440,12 @@
     function renderHarvesterSheet() {
       const box = document.getElementById('harvester-sheet-list');
       if (!box) return;
-      const q = (document.getElementById('sheet-vehicle-search')?.value || '').toLowerCase().trim();
-      const mgrFilter = (document.getElementById('sheet-filter-manager')?.value || '').trim();
-      const supFilter = (document.getElementById('sheet-filter-supervisor')?.value || '').trim();
+      const sheetSearchEl = document.getElementById('sheet-vehicle-search');
+      const sheetMgrEl = document.getElementById('sheet-filter-manager');
+      const sheetSupEl = document.getElementById('sheet-filter-supervisor');
+      const q = (sheetSearchEl && sheetSearchEl.value ? sheetSearchEl.value : '').toLowerCase().trim();
+      const mgrFilter = (sheetMgrEl && sheetMgrEl.value ? sheetMgrEl.value : '').trim();
+      const supFilter = (sheetSupEl && sheetSupEl.value ? sheetSupEl.value : '').trim();
       const teamRows = window._TEAM_CONFIG || [];
       let allowedGroups = null;
       if (mgrFilter || supFilter) {
@@ -984,7 +1542,6 @@
     }
 
     // ================= ตันอ้อยรายคัน (URL ใหม่ → ไฟล์สำรองในเว็บ → ค่าใน teamConfig) =================
-    const TONS_URL = 'https://script.google.com/macros/s/AKfycbxHhi0qWohkxNZ53mlOC8N5uK4OR_6jerLl9AxcC_kFMGQYZMioHAaQnBtgzABeJ-HK/exec';
     window._TONS_BY_CUTTER = null;
 
     function normTonsMap(obj) {
@@ -993,7 +1550,9 @@
       const out = {};
       for (const k in obj) {
         const v = obj[k];
-        let t = (v && typeof v === 'object') ? (v.tons ?? v.net_weight_tons ?? v.total) : v;
+        let t = (v && typeof v === 'object')
+          ? (v.tons != null ? v.tons : (v.net_weight_tons != null ? v.net_weight_tons : v.total))
+          : v;
         t = parseFloat(t);
         if (!isNaN(t)) out[k.toString().trim().toUpperCase()] = t;
       }
@@ -1019,17 +1578,23 @@
 
     async function fetchTons() {
       let m = null;
+      let fromRemote = false;
       try {
-        const res = await fetch(TONS_URL + '?_t=' + Date.now());
-        if (res.ok) { const d = await res.json(); m = normTonsMap(d && d.tonsByCutter); }
+        const res = await fetchWithTimeout(APP_CONFIG.GAS_TONS_URL + '?_t=' + Date.now());
+        if (res.ok) {
+          const d = await res.json();
+          m = normTonsMap(d && d.tonsByCutter);
+          if (m) fromRemote = true;
+        }
       } catch (e) {}
       if (!m) {
         try {
-          const res = await fetch('data/tons_by_cutter.json?_t=' + Date.now());
+          const res = await fetchWithTimeout('data/tons_by_cutter.json?_t=' + Date.now());
           if (res.ok) m = normTonsMap(await res.json());
         } catch (e) {}
       }
       if (!m) return; // fallback: ใช้ tons จาก teamConfig ตามเดิม
+      if (fromRemote) saveLastSync('tons');
       window._TONS_BY_CUTTER = m;
       applyTonsToTeamConfig();
       const totalTonsEl = document.getElementById('dash-total-tons');
@@ -1094,8 +1659,10 @@
 
     function renderVehicleListTab() {
       const q = (document.getElementById('vehicle-search').value || '').toLowerCase().trim();
-      const mgrFilter = (document.getElementById('filter-manager')?.value || '').trim();
-      const supFilter = (document.getElementById('filter-supervisor')?.value || '').trim();
+      const mgrEl = document.getElementById('filter-manager');
+      const supEl = document.getElementById('filter-supervisor');
+      const mgrFilter = (mgrEl && mgrEl.value ? mgrEl.value : '').trim();
+      const supFilter = (supEl && supEl.value ? supEl.value : '').trim();
       const teamRows = window._TEAM_CONFIG || [];
       let allowedGroups = null;
       if (mgrFilter || supFilter) {
@@ -1136,8 +1703,8 @@
         const tons = getVehicleTons(item.group);
 
         return `
-          <div onclick="openVehiclePlotsModal('${item.group}')"
-               class="bg-slate-800/95 border border-slate-700 rounded-2xl p-3.5 space-y-2.5 active:bg-slate-700 cursor-pointer hover:border-cyan-400/60 transition shadow">
+          <button type="button" onclick="openVehiclePlotsModal('${item.group}')"
+               class="w-full text-left block bg-slate-800/95 border border-slate-700 rounded-2xl p-3.5 space-y-2.5 active:bg-slate-700 cursor-pointer hover:border-cyan-400/60 transition shadow">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-[17px] font-extrabold text-white leading-tight">🚜 ${item.group}</div>
@@ -1168,32 +1735,67 @@
               <span class="text-blue-300 font-bold">🚜 จักรกล: ${mCnt} แปลง (${mArea.toFixed(1)} ไร่)</span>
               <span class="text-red-300 font-bold">👷 ผู้รับเหมา: ${cCnt} แปลง (${cArea.toFixed(1)} ไร่)</span>
             </div>
-          </div>
+          </button>
         `;
       };
 
       box.innerHTML = list.map(renderCard).join('');
     }
 
+    let lastFocusedBeforeModal = null;
     function closeVehiclePlotsModal() {
       document.getElementById('vehicle-plots-modal').classList.add('hidden');
+      const vpmBg = document.getElementById('vehicle-plots-backdrop');
+      if (vpmBg) vpmBg.classList.add('hidden');
+      if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+        lastFocusedBeforeModal.focus();
+      }
+      lastFocusedBeforeModal = null;
     }
 
     let currentModalGroupCode = '';
     function openVehiclePlotsModal(groupCode) {
+      lastFocusedBeforeModal = document.activeElement;
       currentModalGroupCode = groupCode;
       document.getElementById('vpm-search').value = '';
-      const feats = (window._PLANS_TARGET_DATA?.features || []).filter(f => (f.properties.g || '').toUpperCase() === groupCode.toUpperCase());
+      const targetFeats = (window._PLANS_TARGET_DATA && window._PLANS_TARGET_DATA.features) ? window._PLANS_TARGET_DATA.features : [];
+      const feats = targetFeats.filter(f => (f.properties.g || '').toUpperCase() === groupCode.toUpperCase());
       const totalArea = feats.reduce((s, f) => s + parseFloat(f.properties.a || 0), 0);
       document.getElementById('vpm-title').innerText = `🚜 ${groupCode} (${feats.length} แปลง)`;
       document.getElementById('vpm-sub').innerText = `พื้นที่รวม ${totalArea.toFixed(1)} ไร่`;
       filterVehiclePlotsModal();
+      const vpmBg = document.getElementById('vehicle-plots-backdrop');
+      if (vpmBg) vpmBg.classList.remove('hidden');
       document.getElementById('vehicle-plots-modal').classList.remove('hidden');
+      const vpmClose = document.getElementById('vpm-close-btn');
+      if (vpmClose) vpmClose.focus();
+
+      // Lazy load plans_all.js เมื่อผู้ใช้เปิดดูรายละเอียดรถ (เพื่อตรวจจับนอกแผนในพื้นหลัง)
+      if (!window._PLANS_ALL_DATA) {
+        const listBanner = document.getElementById('list-status-banner');
+        const listText = document.getElementById('list-status-text');
+        const listRetry = document.getElementById('list-retry-btn');
+        if (listBanner && listText) {
+          listText.innerText = '⏳ กำลังโหลดข้อมูลแปลงทั้งหมด...';
+          listBanner.classList.remove('hidden');
+          if (listRetry) listRetry.classList.add('hidden');
+        }
+        refreshPlotsWithAllData().then(() => {
+          if (listBanner) listBanner.classList.add('hidden');
+        }).catch(() => {
+          if (listBanner && listText) {
+            listText.innerText = '⚠️ โหลดข้อมูลแปลงทั้งหมดไม่สำเร็จ ลองอีกครั้ง';
+            listBanner.classList.remove('hidden');
+            if (listRetry) listRetry.classList.remove('hidden');
+          }
+        });
+      }
     }
 
     function filterVehiclePlotsModal() {
       const q = (document.getElementById('vpm-search').value || '').toLowerCase().trim();
-      const feats = (window._PLANS_TARGET_DATA?.features || []).filter(f => {
+      const targetFeats = (window._PLANS_TARGET_DATA && window._PLANS_TARGET_DATA.features) ? window._PLANS_TARGET_DATA.features : [];
+      const feats = targetFeats.filter(f => {
         if ((f.properties.g || '').toUpperCase() !== currentModalGroupCode.toUpperCase()) return false;
         if (!q) return true;
         const p = f.properties;
@@ -1266,45 +1868,71 @@
       });
     }
 
-    // ================= 5. Live GPS =================
+    // ================= 5. Live GPS & Offline/Stale Handling =================
+    let gpsPollTimer = null;
+    function stopGpsPolling() {
+      if (gpsPollTimer) { clearInterval(gpsPollTimer); gpsPollTimer = null; }
+    }
+    function startGpsPolling() {
+      stopGpsPolling();
+      if (!navigator.onLine) return;
+      gpsPollTimer = setInterval(() => {
+        if (navigator.onLine) fetchLiveGPS();
+      }, APP_CONFIG.GPS_POLL_MS);
+    }
+
     function refreshAllData() {
+      updateFreshnessUI();
       syncGoogleSheet();
       fetchTons();
       fetchLiveGPS();
     }
 
     async function fetchLiveGPS() {
-      const GAS_URL = 'https://script.google.com/macros/s/AKfycbxslfNUE9oNL36lpkqtDTCpDTYlvdbYtrVspbZ98AeCXxKRydBqCOpkfoZDuwnUcoNc/exec';
       const gpsState = document.getElementById('home-gps-state');
       const errBanner = document.getElementById('home-error-banner');
+      const errText = document.getElementById('home-error-text');
       const mapStatus = document.getElementById('map-status-banner');
+      const mapStatusText = document.getElementById('map-status-text');
+
+      if (!navigator.onLine) {
+        stopGpsPolling();
+        updateFreshnessUI();
+        return;
+      }
+
       if (gpsState && !vehicles.length) gpsState.innerText = '⏳ กำลังโหลด...';
       try {
-        const res = await fetch(GAS_URL + '?action=fleet&_t=' + Date.now());
+        const res = await fetchWithTimeout(APP_CONFIG.GAS_FLEET_URL + '?action=fleet&_t=' + Date.now());
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         vehicles = data.vehicles || [];
+        lastFetchErrorMsg = '';
+        saveFleetCache(vehicles);
         matchVehiclePlots();
         updateCounters();
         renderMarkers();
         renderVehicleListTab();
         populateDropdown();
-        const tStr = new Date().toLocaleTimeString('th-TH');
-        document.getElementById('home-sync-time').innerText = `อัปเดตล่าสุด: ${tStr} · GPS รถตัด ${vehicles.length} คัน`;
-        if (gpsState) gpsState.innerText = `🟢 เชื่อมต่อแล้ว (${tStr})`;
+        saveLastSync('fleet');
         if (errBanner) errBanner.classList.add('hidden');
         if (mapStatus) mapStatus.classList.add('hidden');
       } catch (e) {
-        document.getElementById('home-sync-time').innerText = `⚠️ เชื่อมต่อ GPS ไม่สำเร็จ`;
-        if (gpsState) gpsState.innerText = '🔴 ขาดการเชื่อมต่อ';
-        if (errBanner) {
-          document.getElementById('home-error-text').innerText = '⚠️ โหลด GPS รถตัดไม่สำเร็จ กรุณาลองใหม่';
+        const isTimeout = e && e.name === 'AbortError';
+        lastFetchErrorMsg = !navigator.onLine
+          ? (lastSync.fleet ? `📴 ออฟไลน์: กำลังแสดงข้อมูลล่าสุดเมื่อ ${fmtClock(lastSync.fleet, false)}` : '📴 ออฟไลน์: ยังไม่มีข้อมูลแคชล่าสุด')
+          : (isTimeout ? '⏱️ เชื่อมต่อ GPS เกินเวลา (12 วินาที) กรุณาลองใหม่' : '⚠️ โหลด GPS รถตัดไม่สำเร็จ กรุณาลองใหม่');
+        if (!navigator.onLine) stopGpsPolling();
+        if (gpsState) gpsState.innerText = navigator.onLine ? '🔴 ขาดการเชื่อมต่อ' : '🟠 ออฟไลน์';
+        if (errBanner && errText) {
+          errText.innerText = lastFetchErrorMsg;
           errBanner.classList.remove('hidden');
         }
-        if (mapStatus) {
-          document.getElementById('map-status-text').innerText = '⚠️ โหลด GPS รถตัดไม่สำเร็จ';
+        if (mapStatus && mapStatusText) {
+          mapStatusText.innerText = lastFetchErrorMsg;
           mapStatus.classList.remove('hidden');
         }
+        updateFreshnessUI();
       }
     }
 
@@ -1465,11 +2093,26 @@
       if (b) b.classList.add('hidden');
     }
 
-    function locateMyPosition() {
+    async function locateMyPosition() {
       const btn = document.getElementById('btn-locate-me');
       if (!navigator.geolocation) {
         showMyLocBanner(`<div class="font-extrabold text-rose-300">⚠️ อุปกรณ์นี้ไม่รองรับ GPS</div><div class="text-[13px] text-slate-300">เบราว์เซอร์ไม่รองรับการระบุตำแหน่ง แต่ยังดูแผนที่ได้ตามปกติ</div>`, '#f43f5e');
         return;
+      }
+      if (!window._PLANS_ALL_DATA) {
+        if (btn) { btn.classList.add('locating'); btn.innerText = '⏳ กำลังโหลดข้อมูลแปลงทั้งหมด...'; }
+        try {
+          await ensurePlansAllLoaded();
+          matchVehiclePlots();
+          updateCounters();
+          renderMarkers();
+        } catch (err) {
+          if (btn) { btn.classList.remove('locating'); btn.innerText = '📍 ตำแหน่งของฉัน'; }
+          showMyLocBanner(`
+            <div class="text-[15px] font-extrabold text-rose-300">⚠️ โหลดข้อมูลแปลงทั้งหมดไม่สำเร็จ ลองอีกครั้ง</div>
+            <button type="button" onclick="locateMyPosition()" class="mt-2 bg-rose-600 text-white px-3.5 rounded-xl text-[13px] font-extrabold">ลองอีกครั้ง</button>`, '#f43f5e');
+          return;
+        }
       }
       if (btn) { btn.classList.add('locating'); btn.innerText = '⏳ กำลังหาตำแหน่ง...'; }
       map.locate({ setView: true, maxZoom: 17, enableHighAccuracy: true, timeout: 10000 });
@@ -1563,23 +2206,27 @@
       if (!el) {
         el = document.createElement('div');
         el.id = 'group-weather-badge';
-        el.style.cssText = 'margin-top:4px;font-size:11px;color:#e0f2fe;background:rgba(15,23,42,0.75);padding:5px 8px;border-radius:6px;display:inline-block;';
+        el.style.cssText = 'margin-top:4px;font-size:13px;color:#e0f2fe;background:rgba(15,23,42,0.75);padding:5px 8px;border-radius:6px;display:inline-block;';
         banner.appendChild(el);
       }
       el.style.animation = 'none';
       el.innerText = '⏳ กำลังเช็กน้ำฝน/ความชื้นดิน...';
       try {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}&hourly=rain,soil_moisture_0_to_7cm&past_days=1&forecast_days=1&timezone=Asia/Bangkok`;
-        const res = await fetch(url);
+        const res = await fetchWithTimeout(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        const rains = data.hourly?.rain || [];
-        const moist = data.hourly?.soil_moisture_0_to_7cm || [];
+        const hourly = (data && data.hourly) ? data.hourly : {};
+        const rains = hourly.rain || [];
+        const moist = hourly.soil_moisture_0_to_7cm || [];
         const rain24 = rains.slice(-24).reduce((s, v) => s + (v || 0), 0);
-        const curMoist = moist.filter(v => v != null).slice(-1)[0] ?? 0;
+        const validMoist = moist.filter(v => v != null);
+        const lastMoist = validMoist.length ? validMoist[validMoist.length - 1] : null;
+        const curMoist = lastMoist != null ? lastMoist : 0;
 
         // กรองเฉพาะแปลงที่ยังไม่ตัด (ข้ามแปลงที่ตัดแล้ว / ผู้รับเหมาตัด)
         const uncutCodes = feats
-          .map(f => f.properties?.c)
+          .map(f => (f && f.properties ? f.properties.c : null))
           .filter(c => c && !harvestedMap[c]);
 
         let pct = 95, icon = '🟢 ปกติ', warnHtml = '';
@@ -1616,10 +2263,17 @@
         return;
       }
 
+      if (!window._PLANS_ALL_DATA) {
+        refreshPlotsWithAllData().catch(() => {
+          showMapBannerMessage('⚠️ โหลดข้อมูลแปลงทั้งหมดไม่สำเร็จ ลองอีกครั้ง');
+        });
+      }
+
       if (targetPlotsLayer && map.hasLayer(targetPlotsLayer)) map.removeLayer(targetPlotsLayer);
 
       const selSet = getSelectedGroupSet();
-      const feats = (window._PLANS_TARGET_DATA?.features || []).filter(f => selSet && selSet.has((f.properties.g || '').toUpperCase()));
+      const targetFeats = (window._PLANS_TARGET_DATA && window._PLANS_TARGET_DATA.features) ? window._PLANS_TARGET_DATA.features : [];
+      const feats = targetFeats.filter(f => selSet && selSet.has((f.properties.g || '').toUpperCase()));
       if (feats.length) {
         highlightLayer = L.geoJSON({ type: 'FeatureCollection', features: feats }, {
           renderer: canvasRenderer, style: getPlotStyle, onEachFeature: bindPlotPopup
@@ -1661,9 +2315,11 @@
 
     function toggleMapDrawer(force) {
       const d = document.getElementById('map-left-drawer');
+      const btn = document.getElementById('btn-map-drawer');
       if (!d) return;
       const show = typeof force === 'boolean' ? force : d.classList.contains('hidden');
       d.classList.toggle('hidden', !show);
+      if (btn) btn.setAttribute('aria-expanded', String(show));
     }
 
     function clearSelection() {
@@ -1680,16 +2336,257 @@
         if (el) el.classList.toggle('active', id === mapId[f]);
       });
       renderMarkers();
+      if (f === 'out_plan' && !window._PLANS_ALL_DATA) {
+        showMapBannerMessage('⏳ กำลังโหลดข้อมูลแปลงทั้งหมด...');
+        refreshPlotsWithAllData().then(() => {
+          const mapStatus = document.getElementById('map-status-banner');
+          if (mapStatus && navigator.onLine && !lastFetchErrorMsg) mapStatus.classList.add('hidden');
+        }).catch(() => {
+          showMapBannerMessage('⚠️ โหลดข้อมูลแปลงทั้งหมดไม่สำเร็จ ลองอีกครั้ง');
+        });
+      }
     }
 
-    // Init
+    // ================= PWA Install Flow (Android / iOS / In-App / Legacy) =================
+    const INSTALL_DISMISS_KEY = 'ps_install_dismissed_v1';
+    const INSTALL_DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
+    let deferredInstallPrompt = null;
+    let lastFocusedBeforeInstall = null;
+
+    function isStandaloneMode() {
+      const mq = window.matchMedia ? window.matchMedia('(display-mode: standalone)') : null;
+      return Boolean((mq && mq.matches) || window.navigator.standalone === true);
+    }
+
+    function detectInstallPlatform() {
+      const ua = navigator.userAgent || '';
+      const isInApp = /Line\/|FBAN|FBAV|FB_IAB|Instagram|Messenger/i.test(ua);
+      const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+      const isAndroid = /Android/i.test(ua);
+      const isSafari = isIOS && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|Line\/|FBAN|FBAV/i.test(ua);
+      const hasSW = ('serviceWorker' in navigator);
+      return { isInApp: isInApp, isIOS: isIOS, isAndroid: isAndroid, isSafari: isSafari, hasSW: hasSW };
+    }
+
+    function isInstallDismissed() {
+      try {
+        const ts = parseInt(localStorage.getItem(INSTALL_DISMISS_KEY) || '0', 10);
+        if (ts > 0 && (Date.now() - ts) < INSTALL_DISMISS_MS) return true;
+      } catch (e) {}
+      return false;
+    }
+
+    function showInstallToast(msg) {
+      const el = document.getElementById('pwa-install-toast');
+      if (!el) return;
+      el.innerText = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => { el.classList.add('hidden'); }, 4500);
+    }
+
+    function updateInstallUI() {
+      const card = document.getElementById('pwa-install-card');
+      const linkWrap = document.getElementById('pwa-install-link-wrap');
+      const subEl = document.getElementById('pwa-install-sub');
+      const standalone = isStandaloneMode();
+      if (standalone) {
+        if (card) card.classList.add('hidden');
+        if (linkWrap) linkWrap.classList.add('hidden');
+        return;
+      }
+      if (linkWrap) linkWrap.classList.remove('hidden');
+      if (!card) return;
+      if (isInstallDismissed()) {
+        card.classList.add('hidden');
+        return;
+      }
+      const p = detectInstallPlatform();
+      if (subEl) {
+        if (deferredInstallPrompt) subEl.innerText = 'กดติดตั้งเพื่อเพิ่มไอคอน PS Fleet บนหน้าจอหลัก';
+        else if (p.isInApp) subEl.innerText = 'เปิดใน Safari หรือ Chrome เพื่อติดตั้งเป็นแอป';
+        else if (p.isIOS) subEl.innerText = 'เพิ่มไปที่หน้าจอหลักผ่าน Safari เพื่อเปิดเต็มจอ';
+        else subEl.innerText = 'เปิดไวจากหน้าจอหลัก ใช้งานได้แม้ออฟไลน์';
+      }
+      card.classList.remove('hidden');
+    }
+
+    function dismissInstallCard() {
+      try { localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now())); } catch (e) {}
+      const card = document.getElementById('pwa-install-card');
+      if (card) card.classList.add('hidden');
+    }
+
+    function buildInstallGuideHtml() {
+      const p = detectInstallPlatform();
+      const shareSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+      const moreSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="#38bdf8" style="display:inline;vertical-align:-3px;" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+      const steps = [];
+      let subtitle = 'เพิ่มไอคอน PS Fleet ไว้บนหน้าจอหลัก';
+
+      if (p.isInApp) {
+        subtitle = 'กำลังเปิดจากในแอปแชต (LINE / Facebook)';
+        steps.push('แตะปุ่มเมนู <b>⋯</b> หรือ <b>⋮</b> ที่มุมขวาบนของหน้าจอ');
+        steps.push('เลือก <b>"เปิดในเบราว์เซอร์"</b> หรือ <b>"เปิดด้วย Safari / Chrome"</b> (ไม่สามารถติดตั้งจากในแอปแชตโดยตรงได้)');
+        steps.push('เมื่อเปิดใน Safari หรือ Chrome แล้ว กดปุ่ม <b>📲 ติดตั้งแอป</b> อีกครั้งเพื่อเพิ่มลงหน้าจอหลัก');
+      } else if (p.isIOS) {
+        subtitle = 'สำหรับ iPhone / iPad (Safari)';
+        if (!p.isSafari) {
+          steps.push('คัดลอกลิงก์หน้านี้ไปเปิดในแอป <b>Safari</b> ก่อน (iOS รองรับการเพิ่มหน้าจอหลักผ่าน Safari)');
+        } else {
+          steps.push('เปิดหน้านี้ใน <b>Safari</b> เรียบร้อยแล้ว');
+        }
+        steps.push('แตะปุ่ม <b>แชร์</b> ' + shareSvg + ' ที่แถบด้านล่าง (หรือมุมขวาบนบน iPad)');
+        steps.push('เลื่อนลงแล้วเลือก <b>"เพิ่มไปที่หน้าจอหลัก"</b> (Add to Home Screen)');
+        steps.push('แตะปุ่ม <b>"เพิ่ม"</b> มุมขวาบน จากนั้นเปิดแอปจากไอคอน <b>PS Fleet</b> ได้เลย');
+      } else if (p.isAndroid) {
+        subtitle = 'สำหรับ Android (Chrome / Samsung Internet)';
+        steps.push('แตะปุ่มเมนู ' + moreSvg + ' (จุด 3 จุด) ที่มุมขวาบนของเบราว์เซอร์');
+        steps.push('เลือก <b>"ติดตั้งแอป"</b> หรือ <b>"เพิ่มไปที่หน้าจอหลัก"</b>');
+        steps.push('กด <b>"ติดตั้ง"</b> หรือ <b>"เพิ่ม"</b> เพื่อวางไอคอน <b>PS Fleet</b> บนหน้าจอหลัก');
+      } else {
+        subtitle = 'สำหรับเบราว์เซอร์บนคอมพิวเตอร์';
+        steps.push('มองหาไอคอน <b>ติดตั้ง (Install)</b> ที่แถบที่อยู่เว็บ (URL bar) ด้านขวาบน หรือกดเมนู <b>⋮</b>');
+        steps.push('เลือก <b>"ติดตั้ง PS Fleet"</b> หรือ <b>"บันทึกและแชร์ → สร้างทางลัด"</b>');
+      }
+
+      const subEl = document.getElementById('pwa-install-platform-sub');
+      if (subEl) subEl.innerText = subtitle;
+
+      let html = steps.map((txt, idx) =>
+        '<div class="install-step-row">' +
+          '<div class="install-step-num">' + (idx + 1) + '</div>' +
+          '<div class="leading-snug">' + txt + '</div>' +
+        '</div>'
+      ).join('');
+
+      if (!p.hasSW) {
+        html += '<div class="bg-amber-950/60 border border-amber-500/50 rounded-xl p-3 text-[13px] text-amber-200 leading-snug">' +
+          '⚠️ เบราว์เซอร์รุ่นนี้ไม่รองรับโหมดแอปออฟไลน์ (Service Worker) ยังสามารถสร้างทางลัดบนหน้าจอหลักเพื่อเข้าเว็บได้ปกติ แต่ต้องเชื่อมต่ออินเทอร์เน็ตทุกครั้งที่เปิดใช้งาน' +
+        '</div>';
+      }
+      return html;
+    }
+
+    function openInstallModal(triggerEl) {
+      lastFocusedBeforeInstall = triggerEl || document.activeElement;
+      const bodyEl = document.getElementById('pwa-install-steps');
+      if (bodyEl) bodyEl.innerHTML = buildInstallGuideHtml();
+      const bg = document.getElementById('pwa-install-backdrop');
+      const modal = document.getElementById('pwa-install-modal');
+      if (bg) bg.classList.remove('hidden');
+      if (modal) modal.classList.remove('hidden');
+      const closeBtn = document.getElementById('pwa-install-close');
+      if (closeBtn) closeBtn.focus();
+    }
+
+    function closeInstallModal() {
+      const bg = document.getElementById('pwa-install-backdrop');
+      const modal = document.getElementById('pwa-install-modal');
+      if (bg) bg.classList.add('hidden');
+      if (modal) modal.classList.add('hidden');
+      if (lastFocusedBeforeInstall && typeof lastFocusedBeforeInstall.focus === 'function') {
+        lastFocusedBeforeInstall.focus();
+      }
+      lastFocusedBeforeInstall = null;
+    }
+
+    function onInstallAppClick(triggerEl) {
+      if (deferredInstallPrompt) {
+        const promptEv = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        promptEv.prompt();
+        if (promptEv.userChoice && typeof promptEv.userChoice.then === 'function') {
+          promptEv.userChoice.then(choice => {
+            if (choice && choice.outcome === 'accepted') {
+              const card = document.getElementById('pwa-install-card');
+              if (card) card.classList.add('hidden');
+              showInstallToast('✅ ติดตั้งแล้ว เปิดจากไอคอน PS Fleet ได้เลย');
+            } else {
+              updateInstallUI();
+            }
+          }).catch(() => { updateInstallUI(); });
+        }
+        return;
+      }
+      openInstallModal(triggerEl);
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      updateInstallUI();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const card = document.getElementById('pwa-install-card');
+      const linkWrap = document.getElementById('pwa-install-link-wrap');
+      if (card) card.classList.add('hidden');
+      if (linkWrap) linkWrap.classList.add('hidden');
+      showInstallToast('✅ ติดตั้งแล้ว เปิดจากไอคอน PS Fleet ได้เลย');
+    });
+
+    if (window.matchMedia) {
+      addMqChangeListener(window.matchMedia('(display-mode: standalone)'), updateInstallUI);
+    }
+
+    // Keyboard Escape handler for modals / sheets / map drawer
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const installModal = document.getElementById('pwa-install-modal');
+      if (installModal && !installModal.classList.contains('hidden')) {
+        closeInstallModal();
+        return;
+      }
+      const sheet = document.getElementById('harvester-sheet');
+      if (sheet && !sheet.classList.contains('hidden')) {
+        closeHarvesterSheet();
+        return;
+      }
+      const vpm = document.getElementById('vehicle-plots-modal');
+      if (vpm && !vpm.classList.contains('hidden')) {
+        closeVehiclePlotsModal();
+        return;
+      }
+      const drawer = document.getElementById('map-left-drawer');
+      if (drawer && !drawer.classList.contains('hidden') && !mqMapDesktop.matches) {
+        toggleMapDrawer(false);
+        const drawerBtn = document.getElementById('btn-map-drawer');
+        if (drawerBtn) drawerBtn.focus();
+      }
+    });
+
+    // Online / Offline events
+    window.addEventListener('online', () => {
+      lastFetchErrorMsg = '';
+      updateFreshnessUI();
+      startGpsPolling();
+      refreshAllData();
+    });
+    window.addEventListener('offline', () => {
+      stopGpsPolling();
+      updateFreshnessUI();
+    });
+
+    // Init: hydrate cached fleet snapshot first (marked with last sync time)
+    const cachedFleet = loadFleetCache();
+    if (cachedFleet && cachedFleet.vehicles.length) {
+      vehicles = cachedFleet.vehicles;
+      if (!lastSync.fleet && cachedFleet.savedAt) lastSync.fleet = cachedFleet.savedAt;
+      matchVehiclePlots();
+      updateCounters();
+      renderMarkers();
+    }
+
     populateDropdown();
     updateDashboard();
     renderVehicleListTab();
-    syncGoogleSheet();
-    fetchTons();
-    fetchLiveGPS();
-    setInterval(fetchLiveGPS, 60000);
+    updateFreshnessUI();
+    updateInstallUI();
+    switchTab(getTabFromHash(), { fromHash: true });
+    refreshAllData();
+    startGpsPolling();
+    setInterval(updateFreshnessUI, 15000);
 
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('sw.js').then((reg) => {
