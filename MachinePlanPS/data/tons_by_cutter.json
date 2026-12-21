@@ -1,267 +1,413 @@
 {
-  "updatedAt": "2026-12-16T12:52:03",
-  "sourceRows": 788,
-  "totalTons": 13127.33,
+  "updatedAt": "2026-12-21T15:30:04",
+  "source": "API แจ้งคิว (Google Sheet)",
+  "dateMin": "20261211",
+  "dateMax": "20261221",
+  "latestQueueAt": "20261221 15:24:16",
+  "sourceRows": 2624,
+  "weightedTrips": 1564,
+  "pendingOutTrips": 20,
+  "zeroClosedRows": 1003,
+  "blankCutterRows": 2,
+  "totalTons": 47018.92,
+  "mappedTons": 47018.92,
+  "unmappedTons": 0,
+  "unmappedIds": {},
   "byCutter": {
     "A16": {
-      "tons": 88.88,
-      "trips": 6
+      "tons": 730.71,
+      "trips": 17,
+      "rawRows": 34
+    },
+    "CASE 22": {
+      "tons": 569.64,
+      "trips": 14,
+      "rawRows": 25
     },
     "CASE 24": {
-      "tons": 500.22,
-      "trips": 24
+      "tons": 1101.33,
+      "trips": 26,
+      "rawRows": 52
     },
     "CASE 25": {
-      "tons": 349.53,
-      "trips": 21
+      "tons": 1160.07,
+      "trips": 33,
+      "rawRows": 62
+    },
+    "J1": {
+      "tons": 506.87,
+      "trips": 11,
+      "rawRows": 24
+    },
+    "J10": {
+      "tons": 525.66,
+      "trips": 15,
+      "rawRows": 24
     },
     "J11": {
-      "tons": 941.47,
-      "trips": 49
+      "tons": 1356.81,
+      "trips": 37,
+      "rawRows": 68
     },
     "J12": {
-      "tons": 973.64,
-      "trips": 47
+      "tons": 2253.63,
+      "trips": 49,
+      "rawRows": 101
     },
     "J13": {
-      "tons": 404.83,
-      "trips": 25
+      "tons": 948.16,
+      "trips": 27,
+      "rawRows": 54
     },
     "J14": {
-      "tons": 369.33,
-      "trips": 20
+      "tons": 1122.28,
+      "trips": 27,
+      "rawRows": 52
     },
     "J15": {
-      "tons": 354.92,
-      "trips": 18
+      "tons": 1330.19,
+      "trips": 32,
+      "rawRows": 62
     },
     "J16": {
-      "tons": 403.4,
-      "trips": 21
+      "tons": 1268.79,
+      "trips": 32,
+      "rawRows": 63
     },
     "J17": {
-      "tons": 266.85,
-      "trips": 13
+      "tons": 1036.37,
+      "trips": 28,
+      "rawRows": 57
     },
     "J2": {
-      "tons": 500.31,
-      "trips": 24
+      "tons": 1543.71,
+      "trips": 37,
+      "rawRows": 72
     },
     "J3": {
-      "tons": 388.71,
-      "trips": 18
+      "tons": 1437.86,
+      "trips": 34,
+      "rawRows": 67
     },
     "J4": {
-      "tons": 837.0,
-      "trips": 44
+      "tons": 1400.04,
+      "trips": 47,
+      "rawRows": 76
     },
     "J5": {
-      "tons": 113.79,
-      "trips": 10
+      "tons": 774.54,
+      "trips": 20,
+      "rawRows": 40
     },
     "J6": {
-      "tons": 457.13,
-      "trips": 21
+      "tons": 1474.93,
+      "trips": 36,
+      "rawRows": 69
     },
     "J7": {
-      "tons": 537.71,
-      "trips": 24
+      "tons": 1116.19,
+      "trips": 29,
+      "rawRows": 56
     },
     "J8": {
-      "tons": 636.17,
-      "trips": 30
+      "tons": 1471.23,
+      "trips": 39,
+      "rawRows": 76
     },
     "J9": {
-      "tons": 125.91,
-      "trips": 10
+      "tons": 893.82,
+      "trips": 23,
+      "rawRows": 50
     },
     "T1": {
-      "tons": 43.96,
-      "trips": 3
+      "tons": 77.28,
+      "trips": 5,
+      "rawRows": 6
     },
     "T10": {
-      "tons": 113.24,
-      "trips": 11
+      "tons": 431.33,
+      "trips": 31,
+      "rawRows": 32
     },
     "T11": {
-      "tons": 39.86,
-      "trips": 4
+      "tons": 308.24,
+      "trips": 10,
+      "rawRows": 17
     },
     "T12": {
-      "tons": 48.11,
-      "trips": 6
+      "tons": 369.26,
+      "trips": 40,
+      "rawRows": 40
     },
     "T14": {
-      "tons": 54.9,
-      "trips": 5
+      "tons": 228.6,
+      "trips": 17,
+      "rawRows": 17
     },
     "T15": {
-      "tons": 75.29,
-      "trips": 4
+      "tons": 385.38,
+      "trips": 13,
+      "rawRows": 22
     },
     "T16": {
-      "tons": 69.61,
-      "trips": 4
+      "tons": 356.08,
+      "trips": 21,
+      "rawRows": 21
     },
     "T17": {
-      "tons": 8.14,
-      "trips": 2
+      "tons": 271.74,
+      "trips": 22,
+      "rawRows": 23
+    },
+    "T18": {
+      "tons": 35.09,
+      "trips": 1,
+      "rawRows": 4
     },
     "T19": {
-      "tons": 39.43,
-      "trips": 4
+      "tons": 271.43,
+      "trips": 7,
+      "rawRows": 14
     },
     "T2": {
       "tons": 0.0,
-      "trips": 1
+      "trips": 0,
+      "rawRows": 1
+    },
+    "T20": {
+      "tons": 144.32,
+      "trips": 4,
+      "rawRows": 8
     },
     "T21": {
-      "tons": 67.75,
-      "trips": 4
+      "tons": 273.7,
+      "trips": 8,
+      "rawRows": 16
     },
     "T22": {
-      "tons": 144.24,
-      "trips": 10
+      "tons": 517.34,
+      "trips": 17,
+      "rawRows": 31
     },
     "T23": {
-      "tons": 0.0,
-      "trips": 4
+      "tons": 305.6,
+      "trips": 9,
+      "rawRows": 18
     },
     "T24": {
-      "tons": 0.0,
-      "trips": 2
+      "tons": 446.35,
+      "trips": 12,
+      "rawRows": 24
+    },
+    "T25": {
+      "tons": 54.83,
+      "trips": 2,
+      "rawRows": 3
+    },
+    "T26": {
+      "tons": 292.87,
+      "trips": 9,
+      "rawRows": 18
     },
     "T27": {
-      "tons": 134.16,
-      "trips": 7
+      "tons": 461.1,
+      "trips": 14,
+      "rawRows": 27
     },
     "T29": {
-      "tons": 56.05,
-      "trips": 5
+      "tons": 509.41,
+      "trips": 17,
+      "rawRows": 28
+    },
+    "T3": {
+      "tons": 135.8,
+      "trips": 4,
+      "rawRows": 8
     },
     "T30": {
-      "tons": 76.16,
-      "trips": 4
+      "tons": 400.79,
+      "trips": 12,
+      "rawRows": 24
     },
     "T31": {
-      "tons": 104.63,
-      "trips": 8
+      "tons": 587.79,
+      "trips": 17,
+      "rawRows": 34
     },
     "T32": {
-      "tons": 269.56,
-      "trips": 18
+      "tons": 621.27,
+      "trips": 21,
+      "rawRows": 38
     },
     "T33": {
-      "tons": 0.0,
-      "trips": 4
+      "tons": 515.78,
+      "trips": 14,
+      "rawRows": 26
     },
     "T34": {
-      "tons": 140.23,
-      "trips": 9
+      "tons": 394.61,
+      "trips": 14,
+      "rawRows": 25
+    },
+    "T35": {
+      "tons": 95.98,
+      "trips": 6,
+      "rawRows": 7
     },
     "T36": {
-      "tons": 293.95,
-      "trips": 31
+      "tons": 861.31,
+      "trips": 71,
+      "rawRows": 72
     },
     "T37": {
-      "tons": 69.96,
-      "trips": 4
+      "tons": 160.49,
+      "trips": 7,
+      "rawRows": 10
     },
     "T38": {
-      "tons": 33.15,
-      "trips": 6
+      "tons": 298.2,
+      "trips": 10,
+      "rawRows": 20
     },
     "T39": {
-      "tons": 141.01,
-      "trips": 8
+      "tons": 515.78,
+      "trips": 14,
+      "rawRows": 28
     },
     "T40": {
-      "tons": 101.47,
-      "trips": 10
+      "tons": 404.33,
+      "trips": 11,
+      "rawRows": 22
     },
     "T41": {
-      "tons": 59.8,
-      "trips": 3
+      "tons": 299.0,
+      "trips": 9,
+      "rawRows": 16
     },
     "T42": {
-      "tons": 35.26,
-      "trips": 2
+      "tons": 198.26,
+      "trips": 8,
+      "rawRows": 14
+    },
+    "T43": {
+      "tons": 160.25,
+      "trips": 10,
+      "rawRows": 10
     },
     "T44": {
-      "tons": 521.14,
-      "trips": 30
+      "tons": 681.48,
+      "trips": 19,
+      "rawRows": 38
     },
     "T45": {
-      "tons": 36.28,
-      "trips": 2
+      "tons": 159.47,
+      "trips": 6,
+      "rawRows": 10
     },
     "T46": {
-      "tons": 68.2,
-      "trips": 4
+      "tons": 484.72,
+      "trips": 15,
+      "rawRows": 30
     },
     "T47": {
-      "tons": 33.11,
-      "trips": 2
+      "tons": 334.36,
+      "trips": 10,
+      "rawRows": 18
     },
     "T48": {
-      "tons": 39.59,
-      "trips": 2
+      "tons": 745.14,
+      "trips": 21,
+      "rawRows": 44
     },
     "T49": {
-      "tons": 191.01,
-      "trips": 15
+      "tons": 1195.27,
+      "trips": 33,
+      "rawRows": 66
+    },
+    "T5": {
+      "tons": 278.16,
+      "trips": 9,
+      "rawRows": 20
     },
     "T50": {
-      "tons": 69.66,
-      "trips": 4
+      "tons": 523.91,
+      "trips": 16,
+      "rawRows": 30
     },
     "T51": {
-      "tons": 86.68,
-      "trips": 7
+      "tons": 389.15,
+      "trips": 25,
+      "rawRows": 25
     },
     "T52": {
-      "tons": 236.16,
-      "trips": 17
+      "tons": 729.73,
+      "trips": 25,
+      "rawRows": 45
     },
     "T53": {
-      "tons": 181.89,
-      "trips": 10
+      "tons": 452.16,
+      "trips": 14,
+      "rawRows": 26
     },
     "T54": {
-      "tons": 144.76,
-      "trips": 13
+      "tons": 814.84,
+      "trips": 25,
+      "rawRows": 47
     },
     "T55": {
-      "tons": 83.41,
-      "trips": 4
+      "tons": 683.18,
+      "trips": 17,
+      "rawRows": 36
     },
     "T57": {
-      "tons": 64.78,
-      "trips": 4
+      "tons": 281.91,
+      "trips": 11,
+      "rawRows": 16
     },
     "T58": {
-      "tons": 23.83,
-      "trips": 2
+      "tons": 206.21,
+      "trips": 8,
+      "rawRows": 13
     },
     "T59": {
-      "tons": 229.87,
-      "trips": 19
+      "tons": 674.05,
+      "trips": 51,
+      "rawRows": 51
     },
     "T6": {
-      "tons": 105.76,
-      "trips": 6
+      "tons": 403.62,
+      "trips": 12,
+      "rawRows": 24
     },
     "T60": {
-      "tons": 413.15,
-      "trips": 24
+      "tons": 1074.79,
+      "trips": 48,
+      "rawRows": 56
+    },
+    "T61": {
+      "tons": 309.1,
+      "trips": 10,
+      "rawRows": 22
+    },
+    "T62": {
+      "tons": 297.36,
+      "trips": 8,
+      "rawRows": 16
     },
     "T7": {
-      "tons": 73.68,
-      "trips": 7
+      "tons": 403.51,
+      "trips": 33,
+      "rawRows": 33
+    },
+    "T8": {
+      "tons": 137.99,
+      "trips": 8,
+      "rawRows": 8
     },
     "T9": {
-      "tons": 54.65,
-      "trips": 8
+      "tons": 346.39,
+      "trips": 40,
+      "rawRows": 40
     }
   }
 }
