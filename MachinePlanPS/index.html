@@ -778,6 +778,7 @@
     const APP_CONFIG = {
       GAS_FLEET_URL: 'https://script.google.com/macros/s/AKfycbxslfNUE9oNL36lpkqtDTCpDTYlvdbYtrVspbZ98AeCXxKRydBqCOpkfoZDuwnUcoNc/exec',
       GAS_TONS_URL: 'https://script.google.com/macros/s/AKfycbxHhi0qWohkxNZ53mlOC8N5uK4OR_6jerLl9AxcC_kFMGQYZMioHAaQnBtgzABeJ-HK/exec',
+      TONS_SHEET_CSV_URL: 'https://docs.google.com/spreadsheets/d/13ba4E6QgFeMjNEEuRQ_GSNITPa0__pGjulRr6GlRoKo/gviz/tq?tqx=out:csv&sheet=API%20%E0%B9%81%E0%B8%88%E0%B9%89%E0%B8%87%E0%B8%84%E0%B8%B4%E0%B8%A7&tq=select%20F,Q,R,T,V,B,C',
       GPS_POLL_MS: 60000,
       REQUEST_TIMEOUT_MS: 12000,
       STALE_AFTER_MS: 180000
@@ -1541,8 +1542,140 @@
       if (sel.value !== prev) sel.value = '';
     }
 
-    // ================= ตันอ้อยรายคัน (URL ใหม่ → ไฟล์สำรองในเว็บ → ค่าใน teamConfig) =================
+    // ================= ตันอ้อยรายคัน (สดจากชีต API แจ้งคิว → GAS_TONS_URL → ไฟล์สำรอง) =================
     window._TONS_BY_CUTTER = null;
+    window._TONS_META = null;
+    window._CUTTER_ID_MAP = null;
+
+    const DEFAULT_CUTTER_ID_MAP = {
+      '90009':'A16','90011':'CASE 22','90013':'CASE 24','90014':'CASE 25','90017':'J1','90018':'J2','90019':'J3',
+      '90020':'J4','90021':'J5','90022':'J6','90023':'J7','90024':'J8','90025':'J9','90026':'T1','90027':'T2',
+      '90028':'T3','90030':'T5','90031':'T6','90032':'T7','90033':'T8','90034':'T9','90035':'T10','90036':'T11',
+      '90037':'T12','90038':'T14','90039':'T15','90040':'T17','90041':'T18','90042':'T19','90043':'T20','90044':'T21',
+      '90045':'T22','90046':'T23','90047':'T24','90048':'T25','90049':'T26','90050':'T27','90051':'T28','90052':'T29',
+      '90053':'T30','90054':'T31','90055':'T32','90056':'T33','90057':'T34','90058':'T35','90059':'T36','90060':'T37',
+      '90061':'T38','90062':'T16','90084':'J10','90097':'J11','90098':'J12','90099':'J13','90100':'J14','90101':'J15',
+      '90102':'T39','90103':'T40','90104':'T41','90105':'J16','90106':'J17','90107':'T42','90108':'T43','90109':'T44',
+      '90110':'T45','90111':'T46','90112':'T47','90113':'T48','90114':'T49','90115':'T50','90116':'T51','90117':'T52',
+      '90118':'T53','90119':'T54','90120':'T55','90122':'T57','90123':'T58','90124':'T59','90125':'T60','90126':'T61',
+      '90127':'T62','90128':'T63','90131':'CASE 23'
+    };
+
+    async function getCutterIdMap() {
+      if (window._CUTTER_ID_MAP) return window._CUTTER_ID_MAP;
+      try {
+        const res = await fetchWithTimeout('data/cutter_id_map.json?_t=' + Date.now(), {}, 6000);
+        if (res.ok) {
+          const d = await res.json();
+          if (d && typeof d === 'object' && Object.keys(d).length > 0) {
+            window._CUTTER_ID_MAP = Object.assign({}, DEFAULT_CUTTER_ID_MAP, d);
+            return window._CUTTER_ID_MAP;
+          }
+        }
+      } catch (e) {}
+      window._CUTTER_ID_MAP = DEFAULT_CUTTER_ID_MAP;
+      return window._CUTTER_ID_MAP;
+    }
+
+    function parseCsvLines(text) {
+      const rows = [];
+      let row = [], field = '', inQ = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQ) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { field += '"'; i++; }
+            else inQ = false;
+          } else field += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === ',') { row.push(field); field = ''; }
+          else if (ch === '\n' || ch === '\r') {
+            if (ch === '\r' && text[i + 1] === '\n') i++;
+            row.push(field);
+            if (row.some(c => c.trim() !== '')) rows.push(row);
+            row = []; field = '';
+          } else field += ch;
+        }
+      }
+      if (field.length || row.length) {
+        row.push(field);
+        if (row.some(c => c.trim() !== '')) rows.push(row);
+      }
+      return rows;
+    }
+
+    function parseTonsFromSheetCsv(csvText, idMap) {
+      const rows = parseCsvLines(csvText.replace(/^\uFEFF/, ''));
+      if (rows.length < 2) return null;
+      const hdr = rows[0].map(h => h.trim());
+      const idx = {};
+      hdr.forEach((h, i) => { idx[h] = i; });
+      const iCid = idx['cutter_id'] != null ? idx['cutter_id'] : 0;
+      const iClose = idx['close_status'] != null ? idx['close_status'] : 1;
+      const iIn = idx['Weight_IN'] != null ? idx['Weight_IN'] : 2;
+      const iOut = idx['Weight_OUT'] != null ? idx['Weight_OUT'] : 3;
+      const iNet = idx['net_weight_tons'] != null ? idx['net_weight_tons'] : 4;
+      const iDate = idx['queue_date'] != null ? idx['queue_date'] : 5;
+      const iTime = idx['queue_time'] != null ? idx['queue_time'] : 6;
+
+      const byCutter = {};
+      const unmapped = {};
+      let totalAllTons = 0, weightedTrips = 0, pendingOutTrips = 0, latestKey = '';
+
+      for (let r = 1; r < rows.length; r++) {
+        const cols = rows[r];
+        const cid = (cols[iCid] || '').trim();
+        const wIn = parseFloat((cols[iIn] || '').replace(/,/g, '')) || 0;
+        const wOut = parseFloat((cols[iOut] || '').replace(/,/g, '')) || 0;
+        const wNet = parseFloat((cols[iNet] || '').replace(/,/g, '')) || 0;
+        const qDate = (cols[iDate] || '').trim();
+        const qTime = (cols[iTime] || '').trim();
+
+        if (qDate) {
+          let tNorm = qTime;
+          if (qTime.includes(':')) {
+            const p = qTime.split(':');
+            if (p.length >= 2 && /^\d+$/.test(p[0])) tNorm = p[0].padStart(2, '0') + ':' + p.slice(1).join(':');
+          }
+          const k = (qDate + ' ' + tNorm).trim();
+          if (k > latestKey) latestKey = k;
+        }
+
+        totalAllTons += wNet;
+        if (wNet > 0) weightedTrips++;
+        else if (wIn > 0 && wOut === 0) pendingOutTrips++;
+
+        if (!cid) continue;
+        const code = idMap[cid];
+        if (!code) {
+          unmapped[cid] = (unmapped[cid] || 0) + wNet;
+          continue;
+        }
+        byCutter[code] = (byCutter[code] || 0) + wNet;
+      }
+
+      Object.keys(byCutter).forEach(k => { byCutter[k] = Math.round(byCutter[k] * 100) / 100; });
+      if (!Object.keys(byCutter).length) return null;
+      return {
+        map: byCutter,
+        meta: {
+          source: 'live',
+          totalTons: Math.round(totalAllTons * 100) / 100,
+          weightedTrips,
+          pendingOutTrips,
+          latestQueueAt: latestKey,
+          unmappedCount: Object.keys(unmapped).length
+        }
+      };
+    }
+
+    function fmtQueueStamp(stamp) {
+      if (!stamp) return '';
+      const m = String(stamp).match(/^(\d{4})(\d{2})(\d{2})\s+(\d{1,2}:\d{2})/);
+      if (m) return `${m[3]}/${m[2]} ${m[4].padStart(5, '0')}`;
+      return stamp;
+    }
 
     function normTonsMap(obj) {
       if (!obj || typeof obj !== 'object') return null;
@@ -1578,28 +1711,100 @@
 
     async function fetchTons() {
       let m = null;
+      let meta = null;
       let fromRemote = false;
-      try {
-        const res = await fetchWithTimeout(APP_CONFIG.GAS_TONS_URL + '?_t=' + Date.now());
-        if (res.ok) {
-          const d = await res.json();
-          m = normTonsMap(d && d.tonsByCutter);
-          if (m) fromRemote = true;
-        }
-      } catch (e) {}
+
+      // 1) ดึงสดตรงจาก Google Sheet 'API แจ้งคิว' (Real-time, CORS-enabled, no-store)
+      //    พร้อมตัวกันข้อมูลแหว่งจังหวะบอทกำลังล้าง-เขียนชีตใหม่ (Anti-Partial-Write Guard)
+      const TONS_GUARD_KEY = 'ps_tons_last_good_v1';
+      let lastGoodTons = 0;
+      try { lastGoodTons = parseFloat(localStorage.getItem(TONS_GUARD_KEY) || '0') || 0; } catch (e) {}
+      if (window._TONS_META && window._TONS_META.totalTons > lastGoodTons) {
+        lastGoodTons = window._TONS_META.totalTons;
+      }
+
+      if (APP_CONFIG.TONS_SHEET_CSV_URL && navigator.onLine !== false) {
+        try {
+          const idMap = await getCutterIdMap();
+          let bestParsed = null;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const res = await fetchWithTimeout(APP_CONFIG.TONS_SHEET_CSV_URL + '&_t=' + Date.now(), { cache: 'no-store' }, 15000);
+            if (res.ok) {
+              const csvText = await res.text();
+              const parsed = parseTonsFromSheetCsv(csvText, idMap);
+              if (parsed && parsed.map) {
+                if (!bestParsed || parsed.meta.totalTons > bestParsed.meta.totalTons) {
+                  bestParsed = parsed;
+                }
+                if (lastGoodTons <= 0 || bestParsed.meta.totalTons >= lastGoodTons * 0.95) break;
+              }
+            }
+            if (attempt === 0) await new Promise(r => setTimeout(r, 3500));
+          }
+          if (bestParsed && (lastGoodTons <= 0 || bestParsed.meta.totalTons >= lastGoodTons * 0.90)) {
+            m = bestParsed.map;
+            meta = bestParsed.meta;
+            fromRemote = true;
+            try { localStorage.setItem(TONS_GUARD_KEY, String(meta.totalTons)); } catch (e) {}
+          } else if (window._TONS_BY_CUTTER) {
+            // ชีตกำลังรีไรต์อยู่ คงข้อมูลล่าสุดที่สมบูรณ์ไว้ก่อน (ไม่กระพริบลดลง)
+            return;
+          }
+        } catch (e) {}
+      }
+
+      // 2) สำรอง: GAS_TONS_URL (เฉพาะกรณีตอบกลับเป็น JSON จริง)
+      if (!m && APP_CONFIG.GAS_TONS_URL && navigator.onLine !== false) {
+        try {
+          const res = await fetchWithTimeout(APP_CONFIG.GAS_TONS_URL + '?_t=' + Date.now(), { cache: 'no-store' });
+          if (res.ok) {
+            const txt = await res.text();
+            if (txt && txt.trim().startsWith('{')) {
+              const d = JSON.parse(txt);
+              m = normTonsMap(d && (d.tonsByCutter || d.byCutter));
+              if (m) {
+                fromRemote = true;
+                meta = { source: 'gas', totalTons: Object.values(m).reduce((s, v) => s + (parseFloat(v) || 0), 0) };
+              }
+            }
+          }
+        } catch (e) {}
+      }
+
+      // 3) ออฟไลน์ / สำรอง: data/tons_by_cutter.json
       if (!m) {
         try {
           const res = await fetchWithTimeout('data/tons_by_cutter.json?_t=' + Date.now());
-          if (res.ok) m = normTonsMap(await res.json());
+          if (res.ok) {
+            const j = await res.json();
+            m = normTonsMap(j);
+            if (m) {
+              meta = {
+                source: 'fallback',
+                updatedAt: j.updatedAt || '',
+                totalTons: j.totalTons != null ? parseFloat(j.totalTons) : Object.values(m).reduce((s, v) => s + (parseFloat(v) || 0), 0),
+                weightedTrips: j.weightedTrips || null,
+                pendingOutTrips: j.pendingOutTrips || 0,
+                latestQueueAt: j.latestQueueAt || '',
+                unmappedCount: j.unmappedIds ? Object.keys(j.unmappedIds).length : 0
+              };
+            }
+          }
         } catch (e) {}
       }
+
       if (!m) return; // fallback: ใช้ tons จาก teamConfig ตามเดิม
       if (fromRemote) saveLastSync('tons');
       window._TONS_BY_CUTTER = m;
+      window._TONS_META = meta;
       applyTonsToTeamConfig();
+
+      const sumTons = (meta && meta.totalTons != null)
+        ? meta.totalTons
+        : Object.values(m).reduce((s, v) => s + (parseFloat(v) || 0), 0);
+
       const totalTonsEl = document.getElementById('dash-total-tons');
       if (totalTonsEl) {
-        const sumTons = Object.values(m).reduce((s, v) => s + (parseFloat(v) || 0), 0);
         const tPct = Math.min(100, (sumTons / 650000) * 100);
         totalTonsEl.innerText = `${sumTons.toLocaleString('th-TH', { maximumFractionDigits: 1 })} ตัน`;
         const pctEl = document.getElementById('dash-tons-pct');
@@ -1607,6 +1812,7 @@
         if (pctEl) pctEl.innerText = `${tPct.toFixed(1)}%`;
         if (barEl) barEl.style.width = `${tPct}%`;
       }
+
       if (window._TEAM_CONFIG) renderTeamSummary(window._TEAM_CONFIG);
       renderVehicleListTab();
       populateDropdown();
@@ -1877,7 +2083,10 @@
       stopGpsPolling();
       if (!navigator.onLine) return;
       gpsPollTimer = setInterval(() => {
-        if (navigator.onLine) fetchLiveGPS();
+        if (navigator.onLine) {
+          fetchLiveGPS();
+          fetchTons();
+        }
       }, APP_CONFIG.GPS_POLL_MS);
     }
 
