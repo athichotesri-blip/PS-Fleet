@@ -1,0 +1,448 @@
+/* ==========================================================================
+   PS Fleet — Outdoor (High-Contrast Daylight) Theme
+   Scoped strictly to html[data-theme="outdoor"] so Night mode is untouched.
+   ========================================================================== */
+
+html[data-theme="outdoor"],
+html[data-theme="outdoor"] body {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  font-size: 15.5px;
+}
+
+/* Remove dark-mode text shadow on light surfaces */
+html[data-theme="outdoor"] .map-ui {
+  text-shadow: none !important;
+}
+
+/* Navigation Shells: Bottom Nav, Top Nav, Side Rail */
+html[data-theme="outdoor"] #bottom-nav,
+html[data-theme="outdoor"] #top-nav,
+html[data-theme="outdoor"] #side-rail {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-theme="outdoor"] .nav-btn,
+html[data-theme="outdoor"] .topnav-btn,
+html[data-theme="outdoor"] .rail-btn {
+  color: #334155 !important;
+}
+
+html[data-theme="outdoor"] .nav-btn.active {
+  color: #0369a1 !important;
+  border-top-color: #0284c7 !important;
+  background: #e0f2fe !important;
+}
+
+html[data-theme="outdoor"] .topnav-btn:hover,
+html[data-theme="outdoor"] .rail-btn:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="outdoor"] .topnav-btn.active,
+html[data-theme="outdoor"] .rail-btn.active {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #0284c7 !important;
+}
+
+/* Opaque White / Light Slate Cards, Drawers, Modals & Sheets */
+html[data-theme="outdoor"] .bg-slate-800,
+html[data-theme="outdoor"] .bg-slate-800\/60,
+html[data-theme="outdoor"] .bg-slate-800\/80,
+html[data-theme="outdoor"] .bg-slate-800\/90,
+html[data-theme="outdoor"] .bg-slate-800\/95,
+html[data-theme="outdoor"] .bg-slate-900,
+html[data-theme="outdoor"] .bg-slate-900\/95,
+html[data-theme="outdoor"] .bg-slate-950\/95,
+html[data-theme="outdoor"] #map-left-drawer,
+html[data-theme="outdoor"] #harvester-sheet,
+html[data-theme="outdoor"] #vehicle-plots-modal,
+html[data-theme="outdoor"] #pwa-install-modal,
+html[data-theme="outdoor"] #selected-banner,
+html[data-theme="outdoor"] #my-loc-banner {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18) !important;
+  backdrop-filter: none !important;
+}
+
+html[data-theme="outdoor"] #selected-banner {
+  border-color: #0284c7 !important;
+  border-width: 2px !important;
+}
+
+/* Sub-cards / Inner Boxes */
+html[data-theme="outdoor"] .bg-slate-900\/60,
+html[data-theme="outdoor"] .bg-slate-900\/70,
+html[data-theme="outdoor"] .bg-slate-900\/85,
+html[data-theme="outdoor"] .bg-slate-950,
+html[data-theme="outdoor"] .sheet-veh-row,
+html[data-theme="outdoor"] .install-step-row {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme="outdoor"] .sheet-veh-row.selected {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+}
+
+html[data-theme="outdoor"] .bg-slate-700,
+html[data-theme="outdoor"] .bg-slate-700\/80 {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+  border-color: #94a3b8 !important;
+}
+
+/* Progress track bars & Donut track ring */
+html[data-theme="outdoor"] .h-1\.5.bg-slate-900,
+html[data-theme="outdoor"] .h-1\.5.bg-slate-800,
+html[data-theme="outdoor"] .h-2.bg-slate-900,
+html[data-theme="outdoor"] .h-2\.5.bg-slate-900 {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme="outdoor"] svg circle[stroke="#1e293b"] {
+  stroke: #e2e8f0 !important;
+}
+
+/* Form Inputs & Selects */
+html[data-theme="outdoor"] input[type="text"],
+html[data-theme="outdoor"] select {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1.5px solid #94a3b8 !important;
+}
+
+html[data-theme="outdoor"] input[type="text"]::placeholder {
+  color: #64748b !important;
+}
+
+html[data-theme="outdoor"] select option,
+html[data-theme="outdoor"] select optgroup {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/*PWA Install Card */
+html[data-theme="outdoor"] #pwa-install-card {
+  background: #ecfdf5 !important;
+  border: 1.5px solid #10b981 !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12) !important;
+}
+
+/* Tinted Semantic Stat Cards (High-Contrast Daylight) */
+html[data-theme="outdoor"] .bg-amber-950\/40,
+html[data-theme="outdoor"] .bg-amber-950\/45,
+html[data-theme="outdoor"] .bg-amber-950\/50,
+html[data-theme="outdoor"] .bg-amber-950\/55,
+html[data-theme="outdoor"] .bg-amber-950\/60,
+html[data-theme="outdoor"] .bg-amber-950\/70 {
+  background: #fef3c7 !important;
+  border: 1.5px solid #f59e0b !important;
+}
+
+html[data-theme="outdoor"] .bg-emerald-950\/35,
+html[data-theme="outdoor"] .bg-emerald-950\/40,
+html[data-theme="outdoor"] .bg-emerald-950\/45,
+html[data-theme="outdoor"] .bg-emerald-950\/50,
+html[data-theme="outdoor"] .bg-emerald-950\/55 {
+  background: #ecfdf5 !important;
+  border: 1.5px solid #10b981 !important;
+}
+
+html[data-theme="outdoor"] .bg-blue-950\/35,
+html[data-theme="outdoor"] .bg-blue-950\/45,
+html[data-theme="outdoor"] .bg-blue-950\/50 {
+  background: #eff6ff !important;
+  border: 1.5px solid #3b82f6 !important;
+}
+
+html[data-theme="outdoor"] .bg-red-950\/35,
+html[data-theme="outdoor"] .bg-red-950\/45,
+html[data-theme="outdoor"] .bg-red-950\/50 {
+  background: #fef2f2 !important;
+  border: 1.5px solid #ef4444 !important;
+}
+
+html[data-theme="outdoor"] .bg-rose-950\/80,
+html[data-theme="outdoor"] .bg-rose-950\/90,
+html[data-theme="outdoor"] .bg-rose-950\/95 {
+  background: #fee2e2 !important;
+  border: 2px solid #dc2626 !important;
+  color: #7f1d1d !important;
+}
+
+/* Soft Badges & Status Pills */
+html[data-theme="outdoor"] .bg-emerald-500\/20 {
+  background: #d1fae5 !important;
+  color: #065f46 !important;
+  border-color: #10b981 !important;
+}
+
+html[data-theme="outdoor"] .bg-amber-500\/15,
+html[data-theme="outdoor"] .bg-amber-500\/20 {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+  border-color: #f59e0b !important;
+}
+
+html[data-theme="outdoor"] .bg-rose-500\/20,
+html[data-theme="outdoor"] .bg-red-500\/20 {
+  background: #ffe4e6 !important;
+  color: #9f1239 !important;
+  border-color: #f43f5e !important;
+}
+
+html[data-theme="outdoor"] .bg-blue-500\/20 {
+  background: #dbeafe !important;
+  color: #1e40af !important;
+  border-color: #3b82f6 !important;
+}
+
+html[data-theme="outdoor"] .bg-cyan-500\/20 {
+  background: #e0f2fe !important;
+  color: #075985 !important;
+  border-color: #0284c7 !important;
+}
+
+/* Borders */
+html[data-theme="outdoor"] .border-slate-600,
+html[data-theme="outdoor"] .border-slate-700,
+html[data-theme="outdoor"] .border-slate-700\/60,
+html[data-theme="outdoor"] .border-slate-700\/70,
+html[data-theme="outdoor"] .border-slate-700\/80,
+html[data-theme="outdoor"] .border-slate-800 {
+  border-color: #cbd5e1 !important;
+}
+
+/* High-Contrast Typography Overrides (>= 4.5:1 AA / >= 7:1 AAA on white) */
+html[data-theme="outdoor"] .text-white,
+html[data-theme="outdoor"] .text-slate-100,
+html[data-theme="outdoor"] .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html[data-theme="outdoor"] .text-slate-300,
+html[data-theme="outdoor"] .text-slate-400,
+html[data-theme="outdoor"] .text-slate-500 {
+  color: #334155 !important;
+}
+
+html[data-theme="outdoor"] .text-cyan-300,
+html[data-theme="outdoor"] .text-cyan-400 {
+  color: #0369a1 !important;
+}
+
+html[data-theme="outdoor"] .text-emerald-300,
+html[data-theme="outdoor"] .text-emerald-400 {
+  color: #047857 !important;
+}
+
+html[data-theme="outdoor"] .text-amber-200,
+html[data-theme="outdoor"] .text-amber-300,
+html[data-theme="outdoor"] .text-amber-400 {
+  color: #b45309 !important;
+}
+
+html[data-theme="outdoor"] .text-blue-300 {
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="outdoor"] .text-red-300,
+html[data-theme="outdoor"] .text-rose-100,
+html[data-theme="outdoor"] .text-rose-200,
+html[data-theme="outdoor"] .text-rose-300,
+html[data-theme="outdoor"] .text-rose-400 {
+  color: #b91c1c !important;
+}
+
+/* KPI Number Size Boost for Daylight Legibility */
+html[data-theme="outdoor"] #dash-rem-area,
+html[data-theme="outdoor"] #dash-total-tons {
+  font-size: 21px !important;
+}
+
+/* Map Filter Chips & Legend Chips */
+html[data-theme="outdoor"] .flt-chip {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1.5px solid #94a3b8 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-theme="outdoor"] #flt-run.flt-chip:not(.active) {
+  background: #d1fae5 !important;
+  color: #065f46 !important;
+  border-color: #059669 !important;
+}
+
+html[data-theme="outdoor"] #flt-idle.flt-chip:not(.active) {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+  border-color: #d97706 !important;
+}
+
+html[data-theme="outdoor"] #flt-in.flt-chip:not(.active) {
+  background: #e0f2fe !important;
+  color: #075985 !important;
+  border-color: #0284c7 !important;
+}
+
+html[data-theme="outdoor"] #flt-out.flt-chip:not(.active),
+html[data-theme="outdoor"] .chip-out-known {
+  background: #b91c1c !important;
+  color: #ffffff !important;
+  border-color: #991b1b !important;
+}
+html[data-theme="outdoor"] #flt-out.flt-chip:not(.active) span,
+html[data-theme="outdoor"] .chip-out-known b {
+  color: #ffffff !important;
+}
+
+html[data-theme="outdoor"] #flt-out-unknown.flt-chip:not(.active),
+html[data-theme="outdoor"] .chip-out-unknown {
+  background: #fef3c7 !important;
+  color: #78350f !important;
+  border: 1.5px solid #d97706 !important;
+}
+
+html[data-theme="outdoor"] #flt-noplan.flt-chip:not(.active),
+html[data-theme="outdoor"] .chip-noplan {
+  background: #e2e8f0 !important;
+  color: #334155 !important;
+  border: 1.5px solid #94a3b8 !important;
+}
+
+html[data-theme="outdoor"] .flt-chip.active {
+  background: #0f172a !important;
+  color: #ffffff !important;
+  border-color: #0f172a !important;
+}
+html[data-theme="outdoor"] .flt-chip.active span {
+  color: #fde047 !important;
+}
+
+html[data-theme="outdoor"] .legend-chip {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-width: 2px !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14) !important;
+}
+
+/* Alert Banners (Known Out-of-Plan vs Unknown Out-of-Plan) */
+html[data-theme="outdoor"] .alert-out-known {
+  background: #fef2f2 !important;
+  border: 2px solid #dc2626 !important;
+  color: #7f1d1d !important;
+  box-shadow: 0 4px 14px rgba(185, 28, 28, 0.18) !important;
+}
+
+html[data-theme="outdoor"] .alert-out-unknown {
+  background: #fffbeb !important;
+  border: 2px solid #d97706 !important;
+  color: #78350f !important;
+  box-shadow: 0 4px 14px rgba(180, 83, 9, 0.18) !important;
+}
+
+html[data-theme="outdoor"] #home-alert-unknown button,
+html[data-theme="outdoor"] #out-unknown-alert button {
+  background: #b45309 !important;
+  color: #ffffff !important;
+  border: 1px solid #92400e !important;
+}
+
+@media (min-width: 1280px) and (max-width: 1535px) {
+  html[data-theme="outdoor"] .dash-left .sm\:grid-cols-2 {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Weather Badge inside Selected Banner */
+html[data-theme="outdoor"] #group-weather-badge {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+/* Floating Locate Button ("📍 ตำแหน่งปัจจุบัน") */
+html[data-theme="outdoor"] #btn-locate-me {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 2px solid #1a73e8 !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25) !important;
+}
+
+html[data-theme="outdoor"] #btn-locate-me.locating {
+  background: #fffbeb !important;
+  color: #92400e !important;
+  border-color: #d97706 !important;
+}
+
+html[data-theme="outdoor"] #btn-locate-me.tracking {
+  background: #ecfdf5 !important;
+  color: #065f46 !important;
+  border-color: #059669 !important;
+}
+
+/* Theme Toggle Button */
+html[data-theme="outdoor"] .theme-toggle-btn {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1.5px solid #94a3b8 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1) !important;
+}
+
+/* Leaflet Popups */
+html[data-theme="outdoor"] .leaflet-popup-content-wrapper {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 2px solid #cbd5e1 !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25) !important;
+}
+
+html[data-theme="outdoor"] .leaflet-popup-tip {
+  background: #ffffff !important;
+}
+
+html[data-theme="outdoor"] .leaflet-container a.leaflet-popup-close-button {
+  color: #334155 !important;
+}
+
+/* Keep solid action buttons, update banner, and map pins white-text! */
+html[data-theme="outdoor"] .bg-emerald-600,
+html[data-theme="outdoor"] .bg-emerald-700,
+html[data-theme="outdoor"] .bg-rose-600,
+html[data-theme="outdoor"] .bg-cyan-600,
+html[data-theme="outdoor"] .bg-amber-600,
+html[data-theme="outdoor"] .bg-blue-600,
+html[data-theme="outdoor"] #pwa-update-banner,
+html[data-theme="outdoor"] #pwa-install-toast,
+html[data-theme="outdoor"] .h-pin-body {
+  color: #ffffff !important;
+}
+
+html[data-theme="outdoor"] #pwa-update-banner {
+  background: #047857 !important;
+}
+
+html[data-theme="outdoor"] .h-pin-body {
+  border-width: 2px !important;
+  border-color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.55) !important;
+}
+
+html[data-theme="outdoor"] .st-unk .h-pin-body {
+  background: #b45309 !important;
+  color: #ffffff !important;
+  border-color: #ffffff !important;
+}
