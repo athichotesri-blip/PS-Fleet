@@ -4,7 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="ระบบติดตามรถตัดอ้อยและแผนแปลงอ้อยเรียลไทม์ โรงงานน้ำตาลพิษณุโลก (PS)" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#ffffff" id="meta-theme-color" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('ps_theme_v1');
+        if (t !== 'night' && t !== 'outdoor') t = 'outdoor';
+        document.documentElement.setAttribute('data-theme', t);
+        var m = document.getElementById('meta-theme-color');
+        if (m) m.setAttribute('content', t === 'outdoor' ? '#ffffff' : '#0f172a');
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'outdoor');
+      }
+    })();
+  </script>
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -17,10 +30,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png" />
 
   <link rel="stylesheet" href="assets/app.css" />
+  <link rel="stylesheet" href="assets/outdoor.css" />
+  <link rel="stylesheet" href="assets/daily.css" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <script src="vendor/leaflet/leaflet.js"></script>
 
-  <!-- โหลดแผนจัดกลุ่ม 4,709 แปลง (ส่วนแผนแปลงทั้งหมดจะ lazy load เมื่อจำเป็น) -->
+  <!-- โหลดแผนจัดกลุ่ม 4,707 แปลง (ส่วนแผนแปลงทั้งหมดจะโหลดอัตโนมัติหลังบ้านโดยไม่บล็อก UI) -->
   <script src="data/plans_target.js"></script>
   <script src="data/plans_group_summary.js"></script>
 
@@ -104,14 +119,14 @@
     }
     #pwa-install-toast.hidden { display: none !important; }
 
-    /* Bottom Nav (3 Tabs — Mobile < 768px) */
+    /* Bottom Nav (4 Tabs — Mobile < 768px) */
     #bottom-nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
       height: var(--bnav-h);
       padding-top: 2px;
       padding-bottom: env(safe-area-inset-bottom);
       background: #0f172a; border-top: 1px solid #334155;
-      display: grid; grid-template-columns: repeat(3, 1fr);
+      display: grid; grid-template-columns: repeat(4, 1fr);
       align-items: center;
       box-shadow: 0 -4px 16px rgba(0,0,0,0.45);
     }
@@ -180,6 +195,23 @@
     .st-off .h-pin-body { background: #e11d48; }
     .st-lost .h-pin-body { background: #475569; }
     .st-out .h-pin-body { background: #dc2626; animation: pulseOut 1.2s infinite; }
+    .st-unk .h-pin-body { background: #b45309; border-color: #fde68a; }
+
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .theme-toggle-btn {
+      min-height: 44px; padding: 0 12px; border-radius: 12px;
+      font-size: 13px; font-weight: 800;
+      background: #1e293b; color: #f8fafc; border: 1.5px solid #475569;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+    .theme-toggle-btn:active { transform: scale(0.97); }
 
     @keyframes pulseOut {
       0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85); }
@@ -223,7 +255,7 @@
     }
     .legend-sw { width: 13px; height: 13px; border-radius: 3px; display: inline-block; border: 2px solid; }
 
-    /* ปุ่มลอย "ตำแหน่งของฉัน" มุมขวาล่างเหนือ bottom nav */
+    /* ปุ่มลอย "ตำแหน่งปัจจุบัน" มุมขวาล่างเหนือ bottom nav + หมุดแบบ Google Maps */
     #btn-locate-me {
       position: absolute; right: 12px; bottom: 16px; z-index: 1050;
       min-height: 48px; padding: 0 16px; border-radius: 999px;
@@ -234,6 +266,38 @@
     }
     #btn-locate-me:active { transform: scale(0.96); background: #0284c7; }
     #btn-locate-me.locating { border-color: #fbbf24; color: #fde68a; }
+    #btn-locate-me.tracking { border-color: #10b981; background: rgba(6,78,59,0.96); color: #a7f3d0; }
+
+    .my-loc-wrapper { background: transparent !important; border: none !important; }
+    .my-loc-icon {
+      position: relative; width: 64px; height: 64px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .my-loc-beam {
+      position: absolute; inset: 0; width: 64px; height: 64px;
+      pointer-events: none; opacity: 0;
+      transform-origin: 32px 32px;
+      transform: rotate(var(--my-loc-heading, 0deg));
+      transition: transform 0.15s linear, opacity 0.2s ease;
+    }
+    .my-loc-icon.has-heading .my-loc-beam { opacity: 1; }
+    .my-loc-pulse {
+      position: absolute; width: 20px; height: 20px; border-radius: 50%;
+      background: rgba(26, 115, 232, 0.32); pointer-events: none;
+      animation: myLocPulse 2.2s ease-out infinite;
+    }
+    .my-loc-dot {
+      position: relative; z-index: 2;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #1a73e8; border: 3px solid #ffffff;
+      box-sizing: content-box;
+      box-shadow: 0 1px 5px rgba(0,0,0,0.5);
+    }
+    @keyframes myLocPulse {
+      0% { transform: scale(0.9); opacity: 0.75; }
+      100% { transform: scale(2.35); opacity: 0; }
+    }
+
     #my-loc-banner {
       position: absolute; left: 12px; right: 12px; bottom: 74px; z-index: 1050;
       max-width: 560px; margin: 0 auto;
@@ -362,9 +426,16 @@
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
         <span>รายการรถ</span>
       </button>
+      <button type="button" onclick="switchTab('daily')" id="topnav-daily" class="topnav-btn">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
+        <span>ประจำวัน</span>
+      </button>
     </nav>
-    <div class="flex items-center gap-2.5 shrink-0">
-      <span id="topnav-sync-time" class="text-[13px] text-slate-300 truncate max-w-[180px]">⏳ กำลังโหลด...</span>
+    <div class="flex items-center gap-2 shrink-0">
+      <span id="topnav-sync-time" class="text-[13px] text-slate-300 truncate max-w-[160px]">⏳ กำลังโหลด...</span>
+      <button type="button" onclick="toggleTheme()" id="btn-theme-topnav" class="theme-toggle-btn shrink-0" aria-label="สลับโหมดกลางแจ้งและโหมดมืด">
+        🌙 โหมดเดิม
+      </button>
       <button type="button" onclick="refreshAllData()" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white px-3.5 rounded-xl text-[13px] font-extrabold shadow shrink-0">
         🔄 อัปเดต
       </button>
@@ -391,10 +462,17 @@
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
           <span>รายการรถ</span>
         </button>
+        <button type="button" onclick="switchTab('daily')" id="rail-daily" class="rail-btn">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
+          <span>ประจำวัน</span>
+        </button>
       </nav>
     </div>
     <div class="space-y-2.5 border-t border-slate-800 pt-3">
       <div id="rail-sync-time" class="text-[13px] text-slate-300 px-1 leading-snug">⏳ กำลังโหลดข้อมูล...</div>
+      <button type="button" onclick="toggleTheme()" id="btn-theme-rail" class="w-full theme-toggle-btn" aria-label="สลับโหมดกลางแจ้งและโหมดมืด">
+        🌙 โหมดเดิม
+      </button>
       <button type="button" onclick="refreshAllData()" class="w-full btn-primary-touch bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white px-4 rounded-xl text-[14px] font-extrabold shadow">
         🔄 อัปเดตข้อมูล
       </button>
@@ -412,28 +490,62 @@
 
       <div class="dash-grid">
         <div class="dash-left space-y-4">
-          <!-- 1) หัว PS Fleet + เวลาซิงก์ล่าสุด + ปุ่มอัปเดต -->
+          <!-- 1) หัว PS Fleet + เวลาซิงก์ล่าสุด + ปุ่มสลับธีม + ปุ่มอัปเดต -->
           <div class="flex items-center justify-between gap-2">
             <div class="min-w-0">
               <h1 class="text-[22px] font-extrabold text-white tracking-tight leading-tight">🚜 PS Fleet</h1>
               <p id="home-sync-time" class="text-[13px] text-slate-300 mt-0.5">⏳ กำลังโหลดข้อมูล...</p>
             </div>
-            <button type="button" onclick="refreshAllData()" class="btn-primary-touch bg-emerald-600 active:scale-95 text-white px-4 rounded-xl text-[14px] font-extrabold shadow shrink-0">
-              🔄 อัปเดต
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="toggleTheme()" id="btn-theme-home" class="theme-toggle-btn shrink-0" aria-label="สลับโหมดกลางแจ้งและโหมดมืด">
+                🌙 โหมดเดิม
+              </button>
+              <button type="button" onclick="refreshAllData()" class="btn-primary-touch bg-emerald-600 active:scale-95 text-white px-3.5 rounded-xl text-[14px] font-extrabold shadow shrink-0">
+                🔄 อัปเดต
+              </button>
+            </div>
           </div>
 
-          <!-- แถบ GPS สดแบบกะทัดรัด (1 แถว ประหยัดพื้นที่) -->
-          <div class="bg-slate-800/95 border border-slate-700 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[13px] shadow">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span class="font-bold text-slate-200">📡 GPS: <b id="dash-gps-online" class="text-white">0</b></span>
-              <span class="text-emerald-300 font-bold">วิ่ง <b id="dash-gps-run">0</b></span>
-              <span class="text-amber-300 font-bold">จอด <b id="dash-gps-idle">0</b></span>
+          <!-- แถบ GPS สด + สรุปจำนวนแยกกลุ่มชัดเจน -->
+          <div class="bg-slate-800/95 border border-slate-700 rounded-xl px-3 py-2.5 space-y-2 text-[13px] shadow">
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="font-bold text-slate-200">📡 GPS: <b id="dash-gps-online" class="text-white">0</b></span>
+                <span class="text-emerald-300 font-bold">วิ่ง <b id="dash-gps-run">0</b></span>
+                <span class="text-amber-300 font-bold">จอด <b id="dash-gps-idle">0</b></span>
+              </div>
               <span id="home-gps-state" class="text-[12px] text-slate-400"></span>
             </div>
-            <button type="button" onclick="switchTab('map'); setFilter('out_plan');" class="bg-rose-950/80 border border-rose-500/60 text-rose-300 px-3 py-1 rounded-lg font-extrabold text-[13px] active:scale-95">
-              🚨 นอกแผน <b id="dash-gps-out">0</b>
-            </button>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-700/70">
+              <button type="button" onclick="switchTab('map'); setFilter('out_plan');"
+                      class="chip-out-known bg-rose-950/80 border border-rose-500/60 text-rose-200 px-2.5 py-1 rounded-lg font-extrabold text-[13px] active:scale-95">
+                🚨 นอกแผน-มีในระบบ <b id="dash-gps-out">…</b>
+              </button>
+              <button type="button" onclick="switchTab('map'); setFilter('out_unknown');"
+                      class="chip-out-unknown bg-amber-950/70 border border-amber-500/60 text-amber-200 px-2.5 py-1 rounded-lg font-extrabold text-[13px] active:scale-95">
+                ⚠️ นอกแผน-ไม่มีในระบบ <b id="dash-gps-out-unknown">…</b>
+              </button>
+              <button type="button" onclick="switchTab('map'); setFilter('no_plan');"
+                      class="chip-noplan bg-slate-700/80 border border-slate-600 text-slate-200 px-2.5 py-1 rounded-lg font-bold text-[13px] active:scale-95">
+                ℹ️ ไม่มีข้อมูลแผน <b id="dash-gps-noplan">0</b>
+              </button>
+            </div>
+          </div>
+
+          <!-- กล่องแจ้งเตือนเฉพาะคันที่ "กำลังตัดนอกแผน" (2 กรณี) -->
+          <div id="home-out-alert" class="hidden space-y-2" role="region" aria-label="แจ้งเตือนรถกำลังตัดนอกแผน">
+            <div id="home-out-checking" class="hidden bg-slate-800/95 border border-slate-600 rounded-xl px-3.5 py-2.5 text-[13px] font-bold text-slate-200 flex items-center justify-between gap-2">
+              <span id="home-out-checking-text">⏳ กำลังตรวจสอบรถนอกแผน...</span>
+              <button type="button" id="home-out-retry-btn" onclick="retryPlansAllCheck()" class="hidden bg-amber-500 text-slate-950 px-3 rounded-lg text-[13px] font-extrabold shrink-0">ลองใหม่</button>
+            </div>
+            <div id="home-alert-known" class="hidden alert-out-known bg-rose-950/95 border-2 border-rose-500 rounded-xl px-3.5 py-2.5 text-[13px] text-rose-100 shadow flex items-center justify-between gap-2">
+              <span id="home-alert-known-text" class="font-bold line-clamp-2"></span>
+              <button type="button" onclick="switchTab('map'); setFilter('out_plan');" class="bg-rose-600 text-white px-3 rounded-lg text-[13px] font-extrabold shrink-0">ดูรถ</button>
+            </div>
+            <div id="home-alert-unknown" class="hidden alert-out-unknown bg-amber-950/90 border-2 border-amber-500 rounded-xl px-3.5 py-2.5 text-[13px] text-amber-100 shadow flex items-center justify-between gap-2">
+              <span id="home-alert-unknown-text" class="font-bold line-clamp-2"></span>
+              <button type="button" onclick="switchTab('map'); setFilter('out_unknown');" class="bg-amber-500 text-slate-950 px-3 rounded-lg text-[13px] font-extrabold shrink-0">ดูรถ</button>
+            </div>
           </div>
 
           <!-- 2) การ์ดความคืบหน้าใหญ่ (% ตัดเสร็จ + ตันสะสม) -->
@@ -584,8 +696,11 @@
         <button type="button" onclick="setFilter('วิ่ง')" id="flt-run" class="flt-chip text-emerald-300 border-emerald-500/60">วิ่ง (<span id="cnt-run">0</span>)</button>
         <button type="button" onclick="setFilter('จอดติดเครื่อง')" id="flt-idle" class="flt-chip text-amber-300 border-amber-500/60">จอด (<span id="cnt-idle">0</span>)</button>
         <button type="button" onclick="setFilter('in_plan')" id="flt-in" class="flt-chip text-cyan-300 border-cyan-500/60">ในแปลง (<span id="cnt-in">0</span>)</button>
-        <button type="button" onclick="setFilter('out_plan')" id="flt-out" class="flt-chip text-rose-300 border-rose-500/60">🚨 นอกแผน (<span id="cnt-out">0</span>)</button>
+        <button type="button" onclick="setFilter('out_plan')" id="flt-out" class="flt-chip text-rose-300 border-rose-500/60">🚨 นอกแผน-มีในระบบ (<span id="cnt-out">…</span>)</button>
+        <button type="button" onclick="setFilter('out_unknown')" id="flt-out-unknown" class="flt-chip text-amber-200 border-amber-500/60">⚠️ นอกแผน-ไม่มีในระบบ (<span id="cnt-out-unknown">…</span>)</button>
+        <button type="button" onclick="setFilter('no_plan')" id="flt-noplan" class="flt-chip text-slate-300 border-slate-500">ℹ️ ไม่มีข้อมูลแผน (<span id="cnt-noplan">0</span>)</button>
       </div>
+      <p class="text-[12px] text-slate-300 leading-snug">แจ้งเตือนเฉพาะคันที่กำลังตัด/ทำงาน (ไม่รวมรถวิ่งผ่านถนนหรือดับเครื่อง)</p>
 
       <!-- Legend แปลง -->
       <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-700/80">
@@ -605,10 +720,21 @@
           <button type="button" id="map-status-retry" onclick="refreshAllData()" class="bg-amber-500 text-slate-950 px-3 rounded-lg text-[13px] font-extrabold shrink-0">ลองใหม่</button>
         </div>
 
-        <!-- แจ้งเตือนรถตัดนอกแผนบนหน้าจอแผนที่ -->
-        <div id="out-of-plan-alert" class="hidden bg-rose-950/95 border-2 border-rose-500 rounded-xl px-3 py-2 text-[13px] text-rose-100 shadow-lg flex items-center justify-between gap-2">
-          <span id="out-alert-text" class="font-bold truncate"></span>
+        <!-- แจ้งเตือนรถตัดกำลังตัดนอกแผนบนหน้าจอแผนที่ (2 กรณี) -->
+        <div id="out-of-plan-alert" class="hidden alert-out-known bg-rose-950/95 border-2 border-rose-500 rounded-xl px-3 py-2 text-[13px] text-rose-100 shadow-lg flex items-center justify-between gap-2">
+          <span id="out-alert-text" class="font-bold line-clamp-2"></span>
           <button type="button" onclick="setFilter('out_plan')" class="bg-rose-600 text-white px-3 rounded-lg text-[13px] font-extrabold shrink-0">ดูรถ</button>
+        </div>
+
+        <div id="out-unknown-alert" class="hidden alert-out-unknown bg-amber-950/95 border-2 border-amber-500 rounded-xl px-3 py-2 text-[13px] text-amber-100 shadow-lg flex items-center justify-between gap-2">
+          <span id="out-unknown-alert-text" class="font-bold line-clamp-2"></span>
+          <button type="button" onclick="setFilter('out_unknown')" class="bg-amber-500 text-slate-950 px-3 rounded-lg text-[13px] font-extrabold shrink-0">ดูรถ</button>
+        </div>
+
+        <!-- สถานะว่างเมื่อตัวกรองไม่มีรถ -->
+        <div id="filter-empty-banner" class="hidden bg-slate-900/95 border border-emerald-500/60 rounded-xl px-3 py-2 text-[13px] text-emerald-200 shadow-lg flex items-center justify-between gap-2">
+          <span id="filter-empty-text" class="font-bold"></span>
+          <button type="button" onclick="setFilter('all')" class="bg-slate-700 text-white px-3 rounded-lg text-[13px] font-extrabold shrink-0">ดูทั้งหมด</button>
         </div>
 
         <!-- แบนเนอร์เมื่อเลือกกลุ่มรถ -->
@@ -625,17 +751,17 @@
       </div>
     </div>
 
-    <!-- แบนเนอร์ผลตรวจตำแหน่งของฉัน (งานที่ 6) -->
+    <!-- แบนเนอร์ผลตรวจตำแหน่งปัจจุบัน -->
     <div id="my-loc-banner" class="hidden" role="status" aria-live="polite">
       <div class="flex items-start justify-between gap-2">
         <div id="my-loc-content" class="min-w-0 space-y-1 text-[14px] text-white"></div>
-        <button type="button" onclick="closeMyLocBanner()" aria-label="ปิดแถบตำแหน่ง" class="bg-slate-800 border border-slate-600 text-white px-3 rounded-xl text-[13px] font-extrabold shrink-0">✕</button>
+        <button type="button" onclick="closeMyLocBanner()" aria-label="ปิดแถบตำแหน่งปัจจุบัน" class="bg-slate-800 border border-slate-600 text-white px-3 rounded-xl text-[13px] font-extrabold shrink-0">✕</button>
       </div>
     </div>
 
-    <!-- ปุ่มลอย "ตำแหน่งของฉัน" มุมขวาล่างเหนือ bottom nav -->
-    <button type="button" id="btn-locate-me" onclick="locateMyPosition()" aria-label="ตำแหน่งของฉัน">
-      📍 ตำแหน่งของฉัน
+    <!-- ปุ่มลอย "ตำแหน่งปัจจุบัน" มุมขวาล่างเหนือ bottom nav -->
+    <button type="button" id="btn-locate-me" onclick="locateMyPosition()" aria-pressed="false" aria-label="ตำแหน่งปัจจุบันของฉัน (ติดตามตำแหน่งและทิศทางอัตโนมัติ)">
+      📍 ตำแหน่งปัจจุบัน
     </button>
   </main>
 
@@ -725,7 +851,7 @@
     <div id="harvester-sheet-list" class="flex-1 overflow-y-auto p-3.5 space-y-3"></div>
   </section>
 
-  <!-- แจ้งเตือนเมื่อมีอัปเดตเวอร์ชันใหม่ (วางสูงกว่าปุ่มตำแหน่งของฉันเพื่อไม่ให้บังกัน) -->
+  <!-- แจ้งเตือนเมื่อมีอัปเดตเวอร์ชันใหม่ (วางสูงกว่าปุ่มตำแหน่งปัจจุบันเพื่อไม่ให้บังกัน) -->
   <div id="pwa-update-banner" class="hidden fixed left-3 right-3 z-[2000] bg-emerald-700 border border-emerald-400 text-white px-3.5 py-2 rounded-2xl shadow-2xl flex items-center justify-between gap-2 text-xs" style="bottom: calc(var(--bnav-h) + 76px);">
     <span class="font-bold">✨ มีอัปเดตเวอร์ชันใหม่แล้ว!</span>
     <div class="flex items-center gap-1.5 shrink-0">
@@ -757,7 +883,28 @@
     </div>
   </div>
 
-  <!-- ================= BOTTOM NAVIGATION (3 ICONS) ================= -->
+  <!-- ================= PAGE 4: ประจำวัน (Daily Command Board) ================= -->
+  <main id="page-daily" class="tab-page" aria-label="สรุปรายวัน Daily Command Board">
+    <div id="daily-root"></div>
+  </main>
+
+  <!-- Bottom Sheet รายละเอียดรถตัดรายคัน (แท็บประจำวัน) -->
+  <div id="daily-sheet-wrap">
+    <div id="daily-sheet-bg" class="hidden" data-act="close-sheet"></div>
+    <section id="daily-sheet" class="hidden" role="dialog" aria-modal="true" aria-labelledby="daily-sheet-title">
+      <div id="daily-sheet-handle" aria-hidden="true"></div>
+      <div class="dl-sheet-head">
+        <div class="min-w-0">
+          <h3 id="daily-sheet-title">🚜 รายละเอียดรถตัด</h3>
+          <div id="daily-sheet-sub"></div>
+        </div>
+        <button type="button" id="daily-sheet-close" class="dl-btn" data-act="close-sheet" aria-label="ปิดรายละเอียดรถตัด">✕ ปิด</button>
+      </div>
+      <div id="daily-sheet-body"></div>
+    </section>
+  </div>
+
+  <!-- ================= BOTTOM NAVIGATION (4 ICONS) ================= -->
   <nav id="bottom-nav" aria-label="แถบนำทางล่าง">
     <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-btn active" aria-current="page">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
@@ -771,6 +918,10 @@
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
       <span>รายการรถ</span>
     </button>
+    <button type="button" onclick="switchTab('daily')" id="nav-daily" class="nav-btn">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
+      <span>ประจำวัน</span>
+    </button>
   </nav>
 
   <script>
@@ -779,10 +930,44 @@
       GAS_FLEET_URL: 'https://script.google.com/macros/s/AKfycbxslfNUE9oNL36lpkqtDTCpDTYlvdbYtrVspbZ98AeCXxKRydBqCOpkfoZDuwnUcoNc/exec',
       GAS_TONS_URL: 'https://script.google.com/macros/s/AKfycbxHhi0qWohkxNZ53mlOC8N5uK4OR_6jerLl9AxcC_kFMGQYZMioHAaQnBtgzABeJ-HK/exec',
       TONS_SHEET_CSV_URL: 'https://docs.google.com/spreadsheets/d/13ba4E6QgFeMjNEEuRQ_GSNITPa0__pGjulRr6GlRoKo/gviz/tq?tqx=out:csv&sheet=API%20%E0%B9%81%E0%B8%88%E0%B9%89%E0%B8%87%E0%B8%84%E0%B8%B4%E0%B8%A7&tq=select%20F,Q,R,T,V,B,C',
+      DAILY_SHEET_CSV_URL: 'https://docs.google.com/spreadsheets/d/13ba4E6QgFeMjNEEuRQ_GSNITPa0__pGjulRr6GlRoKo/gviz/tq?tqx=out:csv&sheet=API%20%E0%B9%81%E0%B8%88%E0%B9%89%E0%B8%87%E0%B8%84%E0%B8%B4%E0%B8%A7&tq=select%20A,B,C,F,G,I,J,L,N,Q,R,S,T,U,V,W,X',
       GPS_POLL_MS: 60000,
       REQUEST_TIMEOUT_MS: 12000,
-      STALE_AFTER_MS: 180000
+      STALE_AFTER_MS: 180000,
+      UNKNOWN_CUT_RADIUS_M: 200,
+      UNKNOWN_CUT_SNAPSHOTS: 3
     };
+
+    // ================= 0b. Theme Switcher (Outdoor default + Night fallback) =================
+    const THEME_STORAGE_KEY = 'ps_theme_v1';
+    function getTheme() {
+      return document.documentElement.getAttribute('data-theme') === 'night' ? 'night' : 'outdoor';
+    }
+    function syncThemeButtons() {
+      const t = getTheme();
+      const label = t === 'outdoor' ? '🌙 โหมดเดิม' : '☀️ กลางแจ้ง';
+      const aria = t === 'outdoor'
+        ? 'กำลังใช้โหมดกลางแจ้ง แตะเพื่อสลับเป็นโหมดเดิม (โหมดมืด)'
+        : 'กำลังใช้โหมดเดิม แตะเพื่อสลับเป็นโหมดกลางแจ้ง (สว่าง)';
+      ['btn-theme-home', 'btn-theme-topnav', 'btn-theme-rail'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.innerText = label;
+          el.setAttribute('aria-label', aria);
+        }
+      });
+      const meta = document.getElementById('meta-theme-color');
+      if (meta) meta.setAttribute('content', t === 'outdoor' ? '#ffffff' : '#0f172a');
+    }
+    function setTheme(nextTheme) {
+      const t = nextTheme === 'night' ? 'night' : 'outdoor';
+      document.documentElement.setAttribute('data-theme', t);
+      try { localStorage.setItem(THEME_STORAGE_KEY, t); } catch (e) {}
+      syncThemeButtons();
+    }
+    function toggleTheme() {
+      setTheme(getTheme() === 'outdoor' ? 'night' : 'outdoor');
+    }
 
     const LAST_SYNC_KEY = 'ps_last_sync_v1';
     const FLEET_CACHE_KEY = 'ps_fleet_cache_v1';
@@ -909,22 +1094,37 @@
     }
 
     let plansAllPromise = null;
+    let plansAllLoading = false;
+    let plansAllLoadError = false;
+
     function ensurePlansAllLoaded() {
-      if (window._PLANS_ALL_DATA) return Promise.resolve(window._PLANS_ALL_DATA);
+      if (window._PLANS_ALL_DATA) {
+        plansAllLoadError = false;
+        plansAllLoading = false;
+        return Promise.resolve(window._PLANS_ALL_DATA);
+      }
       if (plansAllPromise) return plansAllPromise;
+      plansAllLoading = true;
+      plansAllLoadError = false;
       plansAllPromise = new Promise((resolve, reject) => {
         const s = document.createElement('script');
         s.src = 'data/plans_all.js';
         s.async = true;
         s.onload = () => {
-          if (window._PLANS_ALL_DATA) resolve(window._PLANS_ALL_DATA);
-          else {
+          plansAllLoading = false;
+          if (window._PLANS_ALL_DATA) {
+            plansAllLoadError = false;
+            resolve(window._PLANS_ALL_DATA);
+          } else {
             plansAllPromise = null;
+            plansAllLoadError = true;
             reject(new Error('plans_all loaded without data'));
           }
         };
         s.onerror = () => {
+          plansAllLoading = false;
           plansAllPromise = null;
+          plansAllLoadError = true;
           reject(new Error('Failed to load data/plans_all.js'));
         };
         document.head.appendChild(s);
@@ -944,13 +1144,41 @@
     function refreshPlotsWithAllData() {
       return ensurePlansAllLoaded().then(() => {
         matchVehiclePlots();
+        evaluateUnknownTracksForCurrentSeq();
         updateCounters();
         renderMarkers();
+        renderVehicleListTab();
+        if (typeof refreshMyLocBannerNow === 'function' && myLocTrack && myLocHasFix) {
+          refreshMyLocBannerNow();
+        }
+      }).catch((err) => {
+        plansAllLoadError = true;
+        updateCounters();
+        throw err;
+      });
+    }
+
+    function triggerBackgroundPlansAllLoad() {
+      if (window._PLANS_ALL_DATA || plansAllPromise) return;
+      updateCounters();
+      refreshPlotsWithAllData().catch(() => {
+        showMapBannerMessage('⚠️ ตรวจสอบรถนอกแผนไม่สำเร็จ · ลองใหม่');
+      });
+    }
+
+    function retryPlansAllCheck() {
+      plansAllLoadError = false;
+      updateCounters();
+      refreshPlotsWithAllData().then(() => {
+        const mapStatus = document.getElementById('map-status-banner');
+        if (mapStatus && navigator.onLine && !lastFetchErrorMsg) mapStatus.classList.add('hidden');
+      }).catch(() => {
+        showMapBannerMessage('⚠️ ตรวจสอบรถนอกแผนไม่สำเร็จ · ลองใหม่');
       });
     }
 
     // ================= 1. Tab Switching & Hash Routing =================
-    const VALID_TABS = ['home', 'map', 'list'];
+    const VALID_TABS = ['home', 'map', 'list', 'daily'];
     function getTabFromHash() {
       const raw = (location.hash || '').replace(/^#/, '').split('?')[0].trim().toLowerCase();
       return VALID_TABS.includes(raw) ? raw : 'home';
@@ -979,6 +1207,9 @@
       }
       if (targetTab === 'map') {
         setTimeout(() => { map.invalidateSize(); }, 120);
+      }
+      if (window.PSDaily && typeof window.PSDaily.onTabChange === 'function') {
+        window.PSDaily.onTabChange(targetTab);
       }
     }
 
@@ -1016,7 +1247,32 @@
     let markers = {};
     let activeFilter = 'all';
     let selectedHarvesterCode = '';
-    const NO_GPS_SET = new Set(['J18', 'T62', 'T63']);
+    // ทั้ง T62, T63 และ CASE 23 (เดิม J18) ติดตั้ง GPS ครบแล้ว
+    const NO_GPS_SET = new Set();
+
+    // ชุดรหัสกลุ่มที่มีแผนในระบบ (80 กลุ่มจาก plans_group_summary.js) สำหรับตัดแถวค้างใน Team_Config (เช่น J18)
+    const PLAN_GROUPS_SET = (() => {
+      const s = new Set();
+      if (window._PLANS_GROUP_SUMMARY) {
+        for (const k in window._PLANS_GROUP_SUMMARY) {
+          const g = window._PLANS_GROUP_SUMMARY[k] && window._PLANS_GROUP_SUMMARY[k].group;
+          if (g) s.add(String(g).trim().toUpperCase());
+        }
+      }
+      return s;
+    })();
+
+    function isPlanGroup(code) {
+      const c = (code || '').toString().trim().toUpperCase();
+      return Boolean(c && PLAN_GROUPS_SET.has(c));
+    }
+
+    // รถที่กำหนดให้แสดงเฉพาะข้อมูลรถจาก GPS ไม่ค้นหาแปลง ไม่นับนอกแผน ไม่แจ้งเตือน (ล็อกค่าตามสเปก: T56)
+    const SKIP_PLOT_SET = new Set(['T56']);
+    function isSkipPlotVehicle(code) {
+      const c = (code || '').toString().trim().toUpperCase();
+      return Boolean(c && SKIP_PLOT_SET.has(c));
+    }
 
     // สถานะตัดเสร็จ (localStorage)
     const HARVEST_STORAGE_KEY = 'ps_harvested_plots_v1';
@@ -1237,12 +1493,29 @@
     }
 
     function handleTeamConfig(teamConfig) {
-      const rows = Array.isArray(teamConfig) ? teamConfig : [];
+      const rawRows = Array.isArray(teamConfig) ? teamConfig : [];
+      // Normalize รหัสกลุ่มเป็นตัวพิมพ์ใหญ่ (เช่น Case 23 -> CASE 23) และตัดแถวค้างที่ไม่อยู่ในแผน (เช่น J18)
+      const seenGroups = new Set();
+      const rows = [];
+      rawRows.forEach(r => {
+        if (!r || typeof r !== 'object') return;
+        const grp = (r.group || r['รหัสกลุ่ม'] || '').toString().trim().toUpperCase();
+        if (!grp || !isPlanGroup(grp) || seenGroups.has(grp)) return;
+        seenGroups.add(grp);
+        rows.push(Object.assign({}, r, {
+          group: grp,
+          supervisor: (r.supervisor || r['หัวหน้าหน่วย'] || '').toString().trim(),
+          manager: (r.manager || r['รองผู้จัดการ'] || '').toString().trim()
+        }));
+      });
       populateTeamFilters(rows);
       applyTonsToTeamConfig();
       renderTeamSummary(rows);
       populateDropdown();
       renderVehicleListTab();
+      if (window.PSDaily && window.PSDaily._state && window.PSDaily._state.visible) {
+        window.PSDaily.render();
+      }
     }
 
     async function syncGoogleSheet() {
@@ -1350,10 +1623,14 @@
 
     // ================= 3. Summary & Dashboard =================
     function getUniqueVehiclesList() {
-      if (!window._PLANS_GROUP_SUMMARY) return [];
       const unique = {};
-      for (const k in window._PLANS_GROUP_SUMMARY) {
-        if (!k.startsWith('รถตัดอ้อย')) unique[window._PLANS_GROUP_SUMMARY[k].group] = window._PLANS_GROUP_SUMMARY[k];
+      if (window._PLANS_GROUP_SUMMARY) {
+        for (const k in window._PLANS_GROUP_SUMMARY) {
+          if (!k.startsWith('รถตัดอ้อย')) {
+            const obj = window._PLANS_GROUP_SUMMARY[k];
+            if (obj && obj.group) unique[obj.group.toUpperCase()] = obj;
+          }
+        }
       }
       const list = Object.values(unique);
       const num = s => parseInt((s.match(/\d+/) || [0])[0], 10);
@@ -1362,6 +1639,37 @@
         if (ga !== gb) return ga.localeCompare(gb);
         return num(a.group) - num(b.group);
       });
+
+      // เติมรถที่ตั้งค่า skipPlot (T56: ไม่มีข้อมูลแผนในระบบ แสดงข้อมูลรถเท่านั้น ไม่ตรวจแปลง ไม่เตือน) -> รวม 81 คัน
+      const extraSeen = new Set();
+      vehicles.forEach(v => {
+        const code = (v.code || '').toString().trim().toUpperCase();
+        if (!code || unique[code] || extraSeen.has(code)) return;
+        if (v.skipPlot || isSkipPlotVehicle(code)) {
+          extraSeen.add(code);
+          list.push({
+            group: code,
+            vehicle: v.name || ('รถตัดอ้อย ' + code),
+            totalPlots: 0,
+            totalArea: 0,
+            plots: [],
+            noPlanInSystem: true
+          });
+        }
+      });
+      if (!unique['T56'] && !extraSeen.has('T56')) {
+        list.push({
+          group: 'T56',
+          vehicle: 'รถตัดอ้อย No.T56',
+          totalPlots: 0,
+          totalArea: 0,
+          plots: [],
+          noPlanInSystem: true
+        });
+      }
+
+      const harvCountBadge = document.getElementById('dash-harvester-count');
+      if (harvCountBadge) harvCountBadge.innerText = `รถตัด ${list.length} คัน`;
       return list;
     }
 
@@ -1409,7 +1717,11 @@
         lbl.innerText = `🚜 ภาพรวมรถตัดทั้งหมด (${list.length} คัน)`;
       } else {
         const it = list.find(x => x.group === selectedHarvesterCode);
-        lbl.innerText = it ? `🚜 ${it.group} (${it.totalPlots} แปลง · ${it.totalArea} ไร่)` : `🚜 ${selectedHarvesterCode}`;
+        if (it && it.noPlanInSystem) {
+          lbl.innerText = `🚜 ${it.group} (ไม่มีข้อมูลแผนในระบบ)`;
+        } else {
+          lbl.innerText = it ? `🚜 ${it.group} (${it.totalPlots} แปลง · ${it.totalArea} ไร่)` : `🚜 ${selectedHarvesterCode}`;
+        }
       }
     }
 
@@ -1494,10 +1806,13 @@
             const tons = getVehicleTons(item.group);
             const st = getGpsStatusPill(item.group);
             const isSel = selectedHarvesterCode === item.group;
+            const subLine = item.noPlanInSystem
+              ? `<div class="text-[13px] text-slate-300 mt-0.5">ℹ️ ไม่มีข้อมูลแผน/โซนในระบบ (แสดงข้อมูลรถเท่านั้น)</div>`
+              : `<div class="text-[13px] text-slate-300 mt-0.5">${item.totalPlots} แปลง · ${item.totalArea} ไร่ · <b class="text-emerald-300">${tons.toLocaleString(undefined,{maximumFractionDigits:1})} ตัน</b></div>`;
             return `<button onclick="selectHarvesterFromSheet('${item.group}')" class="sheet-veh-row ${isSel ? 'selected' : ''}">
               <div class="min-w-0">
                 <div class="text-[17px] font-extrabold text-white leading-tight">🚜 ${item.group}</div>
-                <div class="text-[13px] text-slate-300 mt-0.5">${item.totalPlots} แปลง · ${item.totalArea} ไร่ · <b class="text-emerald-300">${tons.toLocaleString(undefined,{maximumFractionDigits:1})} ตัน</b></div>
+                ${subLine}
               </div>
               <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[13px] font-bold shrink-0 ${st.cls}">
                 <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${st.dot}"></span>${st.text}
@@ -1517,6 +1832,9 @@
       const list = getUniqueVehiclesList();
       const tree = buildZoneTree(list);
       const optHtml = item => {
+        if (item.noPlanInSystem) {
+          return `<option value="${item.group}">${item.group} (ไม่มีข้อมูลแผนในระบบ)</option>`;
+        }
         const tag = NO_GPS_SET.has(item.group) ? ' [📡 รอติด GPS]' : '';
         return `<option value="${item.group}">${item.group} (${item.totalPlots} แปลง | ${item.totalArea} ไร่)${tag}</option>`;
       };
@@ -1892,6 +2210,28 @@
       }
 
       const renderCard = item => {
+        const st = getGpsStatusPill(item.group);
+        const tons = getVehicleTons(item.group);
+        if (item.noPlanInSystem) {
+          return `
+            <button type="button" onclick="openVehiclePlotsModal('${item.group}')"
+                 class="w-full text-left block bg-slate-800/95 border border-slate-700 rounded-2xl p-3.5 space-y-2.5 active:bg-slate-700 cursor-pointer hover:border-cyan-400/60 transition shadow">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[17px] font-extrabold text-white leading-tight">🚜 ${item.group}</div>
+                  ${tons > 0 ? `<div class="text-[14px] font-bold text-emerald-300 mt-0.5">⚖️ ${tons.toLocaleString(undefined,{maximumFractionDigits:1})} ตัน</div>` : ''}
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[13px] font-bold shrink-0 ${st.cls}">
+                  <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${st.dot}"></span>${st.text}
+                </span>
+              </div>
+              <div class="bg-slate-900/85 border border-slate-700/60 rounded-xl p-3 text-[13px] text-slate-200 font-semibold leading-snug">
+                ℹ️ ไม่มีข้อมูลแผน/โซนในระบบ (แสดงข้อมูลรถเท่านั้น)
+              </div>
+            </button>
+          `;
+        }
+
         const gFeats = feats.filter(f => (f.properties.g || '').toUpperCase() === item.group.toUpperCase());
         let doneCnt = 0, doneArea = 0, mCnt = 0, mArea = 0, cCnt = 0, cArea = 0;
         gFeats.forEach(f => {
@@ -1905,8 +2245,6 @@
         });
         const remCnt = item.totalPlots - doneCnt;
         const remArea = Math.max(0, item.totalArea - doneArea);
-        const st = getGpsStatusPill(item.group);
-        const tons = getVehicleTons(item.group);
 
         return `
           <button type="button" onclick="openVehiclePlotsModal('${item.group}')"
@@ -1964,11 +2302,16 @@
       lastFocusedBeforeModal = document.activeElement;
       currentModalGroupCode = groupCode;
       document.getElementById('vpm-search').value = '';
+      const isNoPlan = !isPlanGroup(groupCode);
       const targetFeats = (window._PLANS_TARGET_DATA && window._PLANS_TARGET_DATA.features) ? window._PLANS_TARGET_DATA.features : [];
-      const feats = targetFeats.filter(f => (f.properties.g || '').toUpperCase() === groupCode.toUpperCase());
+      const feats = isNoPlan ? [] : targetFeats.filter(f => (f.properties.g || '').toUpperCase() === groupCode.toUpperCase());
       const totalArea = feats.reduce((s, f) => s + parseFloat(f.properties.a || 0), 0);
-      document.getElementById('vpm-title').innerText = `🚜 ${groupCode} (${feats.length} แปลง)`;
-      document.getElementById('vpm-sub').innerText = `พื้นที่รวม ${totalArea.toFixed(1)} ไร่`;
+      document.getElementById('vpm-title').innerText = isNoPlan
+        ? `🚜 ${groupCode} (ไม่มีข้อมูลแผน)`
+        : `🚜 ${groupCode} (${feats.length} แปลง)`;
+      document.getElementById('vpm-sub').innerText = isNoPlan
+        ? `ℹ️ ไม่มีข้อมูลแผน/โซนในระบบ (แสดงข้อมูลรถจาก GPS เท่านั้น)`
+        : `พื้นที่รวม ${totalArea.toFixed(1)} ไร่`;
       filterVehiclePlotsModal();
       const vpmBg = document.getElementById('vehicle-plots-backdrop');
       if (vpmBg) vpmBg.classList.remove('hidden');
@@ -2009,7 +2352,10 @@
       });
       const box = document.getElementById('vpm-list');
       if (!feats.length) {
-        box.innerHTML = `<div class="text-center text-slate-400 text-xs py-6">ไม่พบแปลงตามคำค้นหา</div>`;
+        const msg = !isPlanGroup(currentModalGroupCode)
+          ? `ℹ️ รถตัด ${currentModalGroupCode} ไม่มีข้อมูลแผน/โซนในระบบ (แสดงข้อมูลรถจาก GPS เท่านั้น)`
+          : `ไม่พบแปลงตามคำค้นหา`;
+        box.innerHTML = `<div class="col-span-full text-center text-slate-400 text-[14px] py-8">${msg}</div>`;
         return;
       }
       box.innerHTML = feats.map(f => {
@@ -2043,7 +2389,16 @@
       }).join('');
     }
 
-    // ================= 4. Point-in-Polygon & Out-of-Plan =================
+    // ================= 4. Point-in-Polygon, 4-Group Classification & "กำลังตัด" Heuristic =================
+    /*
+     * หมายเหตุข้อจำกัดข้อมูล GPS:
+     * API GPS ส่งมาเฉพาะ status (วิ่ง / จอดติดเครื่อง / ดับเครื่อง), speed (0–5 กม./ชม.), lat/lng, updatedAt
+     * ไม่มีฟิลด์ PTO หรือสวิตช์ชุดตัดโดยตรง จึงใช้เกณฑ์ตัวแทน (proxy) สำหรับการแจ้งเตือน:
+     * 1) นอกแผน-มีในระบบ (out_plan): อยู่ในแปลงของ plans_all.js + เครื่องยนต์ติด (วิ่ง หรือ จอดติดเครื่อง) = เตือนทันที
+     * 2) นอกแผน-ไม่มีในระบบ (out_unknown): ไม่พบในแปลงใดเลย + เครื่องยนต์ติด + อยู่ในรัศมี 200 ม. ต่อเนื่องครบ 3 รอบ GPS (~2 นาที) = เตือน
+     *    (ตัดรถที่แค่วิ่งสัญจรผ่านบนถนนหรือดับเครื่องจอดพักออกจากการเตือน แต่ยังแสดงในตัวกรอง/แผนที่ตามปกติ)
+     * หากอนาคตมีสัญญาณ PTO/สวิตช์ตัด หรือโซนถนน สามารถนำมาเสริมความแม่นยำในฟังก์ชันด้านล่างได้ทันที
+     */
     function pip(lat, lng, ring) {
       let inside = false;
       for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -2052,6 +2407,14 @@
       }
       return inside;
     }
+
+    function isEngineOn(v) {
+      return Boolean(v && (v.status === 'วิ่ง' || v.status === 'จอดติดเครื่อง'));
+    }
+
+    const unknownTrack = {};
+    let gpsSnapshotSeq = 0;
+    let lastEvaluatedSeq = -1;
 
     function matchVehiclePlots() {
       const targetFeats = window._PLANS_TARGET_DATA ? window._PLANS_TARGET_DATA.features : [];
@@ -2062,16 +2425,93 @@
           if (bb && v.lat >= bb[0] && v.lat <= bb[2] && v.lng >= bb[1] && v.lng <= bb[3]) {
             const coords = f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : f.geometry.coordinates.map(p => p[0]);
             if (coords.some(ring => pip(v.lat, v.lng, ring))) {
-              return { code: f.properties.c, name: f.properties.n, group: f.properties.g, area: f.properties.a, isOut };
+              return { code: f.properties.c, name: f.properties.n, group: f.properties.g, area: f.properties.a, quota: f.properties.q, farmer: f.properties.f, isOut };
             }
           }
         }
         return null;
       };
       vehicles.forEach(v => {
+        const code = (v.code || '').toString().trim().toUpperCase();
+        // รถที่ไม่มีข้อมูลแผนในระบบ (T56): แสดงข้อมูลรถเท่านั้น ไม่ตรวจแปลง ไม่เตือน
+        if (isSkipPlotVehicle(code)) {
+          v.skipPlot = true;
+          v.plot = null;
+          v.unknownStayCount = 0;
+          return;
+        }
+        v.skipPlot = false;
         v.plot = findInFeats(v, targetFeats, false);
         if (!v.plot && allFeats.length) v.plot = findInFeats(v, allFeats, true);
       });
+    }
+
+    // อัปเดตตัวนับรอบต่อเนื่องของรถนอกแผน-ไม่มีในระบบ (เรียก 1 ครั้งต่อรอบ GPS หลัง plans_all โหลดแล้ว)
+    function advanceUnknownTracks() {
+      if (!window._PLANS_ALL_DATA) return;
+      const seenIds = new Set();
+      vehicles.forEach(v => {
+        const id = String(v.id || v.code || v.name);
+        seenIds.add(id);
+        if (v.skipPlot || v.plot || !isEngineOn(v)) {
+          delete unknownTrack[id];
+          v.unknownStayCount = 0;
+          return;
+        }
+        const prev = unknownTrack[id];
+        if (!prev) {
+          unknownTrack[id] = { lat: v.lat, lng: v.lng, count: 1 };
+        } else {
+          const dist = haversineMeters(prev.lat, prev.lng, v.lat, v.lng);
+          if (dist <= APP_CONFIG.UNKNOWN_CUT_RADIUS_M) {
+            prev.count += 1;
+          } else {
+            unknownTrack[id] = { lat: v.lat, lng: v.lng, count: 1 };
+          }
+        }
+        v.unknownStayCount = unknownTrack[id].count;
+      });
+      for (const k in unknownTrack) {
+        if (!seenIds.has(k)) delete unknownTrack[k];
+      }
+    }
+
+    function evaluateUnknownTracksForCurrentSeq() {
+      if (!window._PLANS_ALL_DATA || !vehicles.length) return;
+      if (lastEvaluatedSeq === gpsSnapshotSeq) {
+        // ซิงค์ค่า count เดิมเข้า object รถกรณีเพิ่งรีแมปโดยไม่ใช่รอบ GPS ใหม่
+        vehicles.forEach(v => {
+          const id = String(v.id || v.code || v.name);
+          if (v.skipPlot || v.plot || !isEngineOn(v)) {
+            delete unknownTrack[id];
+            v.unknownStayCount = 0;
+          } else {
+            v.unknownStayCount = unknownTrack[id] ? unknownTrack[id].count : 0;
+          }
+        });
+        return;
+      }
+      lastEvaluatedSeq = gpsSnapshotSeq;
+      advanceUnknownTracks();
+    }
+
+    function isCuttingOutKnown(v) {
+      return Boolean(window._PLANS_ALL_DATA && v && !v.skipPlot && v.plot && v.plot.isOut && isEngineOn(v));
+    }
+
+    function isCuttingOutUnknown(v) {
+      return Boolean(
+        window._PLANS_ALL_DATA &&
+        v && !v.skipPlot && !v.plot &&
+        isEngineOn(v) &&
+        (v.unknownStayCount || 0) >= APP_CONFIG.UNKNOWN_CUT_SNAPSHOTS
+      );
+    }
+
+    function formatVehicleCodeList(list, maxShow = 8) {
+      const codes = list.map(x => x.code || x.name);
+      if (codes.length <= maxShow) return codes.join(', ');
+      return codes.slice(0, maxShow).join(', ') + ` และอีก ${codes.length - maxShow} คัน`;
     }
 
     // ================= 5. Live GPS & Offline/Stale Handling =================
@@ -2116,16 +2556,22 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         vehicles = data.vehicles || [];
+        gpsSnapshotSeq += 1;
         lastFetchErrorMsg = '';
         saveFleetCache(vehicles);
         matchVehiclePlots();
+        evaluateUnknownTracksForCurrentSeq();
         updateCounters();
         renderMarkers();
         renderVehicleListTab();
         populateDropdown();
         saveLastSync('fleet');
         if (errBanner) errBanner.classList.add('hidden');
-        if (mapStatus) mapStatus.classList.add('hidden');
+        if (mapStatus && !plansAllLoadError) mapStatus.classList.add('hidden');
+        // โหลด plans_all.js อัตโนมัติหลังบ้านโดยไม่บล็อก UI
+        if (!window._PLANS_ALL_DATA) {
+          setTimeout(triggerBackgroundPlansAllLoad, 150);
+        }
       } catch (e) {
         const isTimeout = e && e.name === 'AbortError';
         lastFetchErrorMsg = !navigator.onLine
@@ -2146,28 +2592,103 @@
     }
 
     function updateCounters() {
+      const hasAll = Boolean(window._PLANS_ALL_DATA);
       const runCnt = vehicles.filter(v => v.status === 'วิ่ง').length;
       const idleCnt = vehicles.filter(v => v.status === 'จอดติดเครื่อง').length;
-      const inCnt = vehicles.filter(v => v.plot && !v.plot.isOut).length;
-      const outList = vehicles.filter(v => v.plot && v.plot.isOut);
+      const inCnt = vehicles.filter(v => !v.skipPlot && v.plot && !v.plot.isOut).length;
+      const noPlanCnt = vehicles.filter(v => v.skipPlot).length;
+      const outKnownList = hasAll ? vehicles.filter(v => !v.skipPlot && v.plot && v.plot.isOut) : [];
+      const outUnknownList = hasAll ? vehicles.filter(v => !v.skipPlot && !v.plot) : [];
 
       document.getElementById('cnt-all').innerText = vehicles.length;
       document.getElementById('cnt-run').innerText = runCnt;
       document.getElementById('cnt-idle').innerText = idleCnt;
       document.getElementById('cnt-in').innerText = inCnt;
-      document.getElementById('cnt-out').innerText = outList.length;
+      document.getElementById('cnt-noplan').innerText = noPlanCnt;
 
       document.getElementById('dash-gps-online').innerText = vehicles.length;
       document.getElementById('dash-gps-run').innerText = runCnt;
       document.getElementById('dash-gps-idle').innerText = idleCnt;
-      document.getElementById('dash-gps-out').innerText = outList.length;
+      const dashNoPlan = document.getElementById('dash-gps-noplan');
+      if (dashNoPlan) dashNoPlan.innerText = noPlanCnt;
 
-      const alertBox = document.getElementById('out-of-plan-alert');
-      if (outList.length > 0) {
-        document.getElementById('out-alert-text').innerText = `🚨 พบรถตัด ${outList.length} คัน อยู่ในพื้นที่นอกแผน! (${outList.map(x => x.code || x.name).join(', ')})`;
-        alertBox.classList.remove('hidden');
+      const pendingLabel = plansAllLoadError ? '!' : '…';
+      document.getElementById('cnt-out').innerText = hasAll ? outKnownList.length : pendingLabel;
+      document.getElementById('cnt-out-unknown').innerText = hasAll ? outUnknownList.length : pendingLabel;
+      document.getElementById('dash-gps-out').innerText = hasAll ? outKnownList.length : pendingLabel;
+      const dashUnk = document.getElementById('dash-gps-out-unknown');
+      if (dashUnk) dashUnk.innerText = hasAll ? outUnknownList.length : pendingLabel;
+
+      // แจ้งเตือนเฉพาะคันที่เข้าเงื่อนไข "กำลังตัดนอกแผน"
+      const cuttingKnown = hasAll ? outKnownList.filter(isCuttingOutKnown) : [];
+      const cuttingUnknown = hasAll ? outUnknownList.filter(isCuttingOutUnknown) : [];
+
+      const mapKnownBox = document.getElementById('out-of-plan-alert');
+      const mapUnknownBox = document.getElementById('out-unknown-alert');
+      const homeWrap = document.getElementById('home-out-alert');
+      const homeChecking = document.getElementById('home-out-checking');
+      const homeCheckingText = document.getElementById('home-out-checking-text');
+      const homeRetryBtn = document.getElementById('home-out-retry-btn');
+      const homeKnownBox = document.getElementById('home-alert-known');
+      const homeUnknownBox = document.getElementById('home-alert-unknown');
+
+      if (!hasAll) {
+        if (mapKnownBox) mapKnownBox.classList.add('hidden');
+        if (mapUnknownBox) mapUnknownBox.classList.add('hidden');
+        if (homeKnownBox) homeKnownBox.classList.add('hidden');
+        if (homeUnknownBox) homeUnknownBox.classList.add('hidden');
+        if (homeWrap && homeChecking && homeCheckingText) {
+          if (plansAllLoadError) {
+            homeCheckingText.innerText = '⚠️ ตรวจสอบรถนอกแผนไม่สำเร็จ · ลองใหม่';
+            if (homeRetryBtn) homeRetryBtn.classList.remove('hidden');
+            homeChecking.classList.remove('hidden');
+            homeWrap.classList.remove('hidden');
+          } else if (vehicles.length > 0) {
+            homeCheckingText.innerText = '⏳ กำลังตรวจสอบรถนอกแผน...';
+            if (homeRetryBtn) homeRetryBtn.classList.add('hidden');
+            homeChecking.classList.remove('hidden');
+            homeWrap.classList.remove('hidden');
+          } else {
+            homeChecking.classList.add('hidden');
+            homeWrap.classList.add('hidden');
+          }
+        }
+        return;
+      }
+
+      if (homeChecking) homeChecking.classList.add('hidden');
+
+      if (cuttingKnown.length > 0) {
+        const txt = `🚨 กำลังตัดนอกแผน (มีในระบบ) ${cuttingKnown.length} คัน: ${formatVehicleCodeList(cuttingKnown)}`;
+        document.getElementById('out-alert-text').innerText = txt;
+        if (mapKnownBox) mapKnownBox.classList.remove('hidden');
+        if (homeKnownBox) {
+          document.getElementById('home-alert-known-text').innerText = txt;
+          homeKnownBox.classList.remove('hidden');
+        }
       } else {
-        alertBox.classList.add('hidden');
+        if (mapKnownBox) mapKnownBox.classList.add('hidden');
+        if (homeKnownBox) homeKnownBox.classList.add('hidden');
+      }
+
+      if (cuttingUnknown.length > 0) {
+        const txtUnk = `⚠️ กำลังตัดนอกแผน (ไม่มีในระบบ) ${cuttingUnknown.length} คัน: ${formatVehicleCodeList(cuttingUnknown)}`;
+        if (mapUnknownBox) {
+          document.getElementById('out-unknown-alert-text').innerText = txtUnk;
+          mapUnknownBox.classList.remove('hidden');
+        }
+        if (homeUnknownBox) {
+          document.getElementById('home-alert-unknown-text').innerText = txtUnk;
+          homeUnknownBox.classList.remove('hidden');
+        }
+      } else {
+        if (mapUnknownBox) mapUnknownBox.classList.add('hidden');
+        if (homeUnknownBox) homeUnknownBox.classList.add('hidden');
+      }
+
+      if (homeWrap) {
+        if (cuttingKnown.length > 0 || cuttingUnknown.length > 0) homeWrap.classList.remove('hidden');
+        else homeWrap.classList.add('hidden');
       }
     }
 
@@ -2187,53 +2708,134 @@
 
     function getFiltered() {
       const selSet = getSelectedGroupSet();
+      const hasAll = Boolean(window._PLANS_ALL_DATA);
       return vehicles.filter(v => {
         if (activeFilter === 'วิ่ง' && v.status !== 'วิ่ง') return false;
         if (activeFilter === 'จอดติดเครื่อง' && v.status !== 'จอดติดเครื่อง') return false;
-        if (activeFilter === 'in_plan' && (!v.plot || v.plot.isOut)) return false;
-        if (activeFilter === 'out_plan' && (!v.plot || !v.plot.isOut)) return false;
+        if (activeFilter === 'in_plan' && (v.skipPlot || !v.plot || v.plot.isOut)) return false;
+        if (activeFilter === 'out_plan' && (!hasAll || v.skipPlot || !v.plot || !v.plot.isOut)) return false;
+        if (activeFilter === 'out_unknown' && (!hasAll || v.skipPlot || Boolean(v.plot))) return false;
+        if (activeFilter === 'no_plan' && !v.skipPlot) return false;
         if (selSet && !selSet.has((v.code || '').toUpperCase())) return false;
         return true;
       });
     }
 
+    function updateFilterEmptyBanner(filteredCount) {
+      const emptyBox = document.getElementById('filter-empty-banner');
+      const emptyText = document.getElementById('filter-empty-text');
+      if (!emptyBox || !emptyText) return;
+      const hasAll = Boolean(window._PLANS_ALL_DATA);
+      if (activeFilter === 'all' || filteredCount > 0 || !vehicles.length) {
+        emptyBox.classList.add('hidden');
+        return;
+      }
+      if ((activeFilter === 'out_plan' || activeFilter === 'out_unknown') && !hasAll) {
+        emptyBox.classList.add('hidden');
+        return;
+      }
+      const hhmm = fmtClock(lastSync.fleet || Date.now(), false);
+      const labelMap = {
+        'out_plan': `✅ ไม่พบรถนอกแผน-มีในระบบ ขณะนี้ (ตรวจล่าสุด ${hhmm})`,
+        'out_unknown': `✅ ไม่พบรถนอกแผน-ไม่มีในระบบ ขณะนี้ (ตรวจล่าสุด ${hhmm})`,
+        'no_plan': `✅ ไม่พบรถที่ไม่มีข้อมูลแผน ขณะนี้ (ตรวจล่าสุด ${hhmm})`,
+        'in_plan': `ℹ️ ไม่พบรถในแปลงตามตัวกรองขณะนี้ (ตรวจล่าสุด ${hhmm})`,
+        'วิ่ง': `ℹ️ ไม่พบรถที่กำลังวิ่งตามตัวกรองขณะนี้ (ตรวจล่าสุด ${hhmm})`,
+        'จอดติดเครื่อง': `ℹ️ ไม่พบรถจอดติดเครื่องตามตัวกรองขณะนี้ (ตรวจล่าสุด ${hhmm})`
+      };
+      emptyText.innerText = labelMap[activeFilter] || `ℹ️ ไม่พบรถตามตัวกรองขณะนี้ (ตรวจล่าสุด ${hhmm})`;
+      emptyBox.classList.remove('hidden');
+    }
+
+    function buildVehiclePopupHtml(v) {
+      const hasAll = Boolean(window._PLANS_ALL_DATA);
+      let plotLine = '';
+      if (v.skipPlot) {
+        plotLine = `<div class="text-slate-300 font-semibold">ℹ️ ไม่ได้ตรวจสอบแปลง (ไม่มีข้อมูลแผน/โซนในระบบ)</div>`;
+      } else if (v.plot && !v.plot.isOut) {
+        plotLine = `<div class="text-cyan-300">📍 ในแผน: <b>แปลง ${v.plot.code}</b> (${v.plot.area} ไร่)</div>`;
+      } else if (v.plot && v.plot.isOut) {
+        const offNote = !isEngineOn(v) ? `<div class="text-[13px] text-slate-300">⚪ ดับเครื่อง (ไม่แจ้งเตือน)</div>` : '';
+        plotLine = `
+          <div class="text-rose-400 font-bold">🚨 อยู่นอกแผน (มีในระบบ)</div>
+          <div class="text-[13px] text-rose-200">แปลง <b>${v.plot.code}</b> · ${v.plot.name || '-'} · กลุ่ม <b>${v.plot.group || '-'}</b> · ${v.plot.area || 0} ไร่</div>
+          <div class="text-[13px] text-slate-300">โควตา: <b>${v.plot.quota || '-'}</b> | ชาวไร่: <b>${v.plot.farmer || '-'}</b></div>
+          ${offNote}`;
+      } else if (hasAll && !v.plot) {
+        const stayNote = !isCuttingOutUnknown(v)
+          ? `<div class="text-[13px] text-slate-300">⚪ ยังไม่เข้าเงื่อนไขกำลังตัด (ยังไม่แจ้งเตือน)</div>`
+          : `<div class="text-[13px] text-amber-300 font-bold">⚠️ เข้าเงื่อนไขกำลังตัดนอกแผน (${v.unknownStayCount || 0} รอบต่อเนื่อง)</div>`;
+        plotLine = `
+          <div class="text-amber-300 font-bold">⚠️ อยู่นอกแผน (ไม่มีในระบบ)</div>
+          <div class="text-[13px] text-slate-200">ไม่พบในแปลงใดที่ระบบรู้จัก</div>
+          <div class="text-[13px] text-slate-300">พิกัด: ${Number(v.lat).toFixed(6)}, ${Number(v.lng).toFixed(6)}</div>
+          ${stayNote}`;
+      } else {
+        plotLine = `<div class="text-slate-300">⏳ กำลังตรวจสอบข้อมูลแปลงทั้งหมด...</div>`;
+      }
+
+      return `
+        <div class="text-[14px] space-y-1.5 min-w-[215px]">
+          <div class="text-[16px] font-extrabold text-emerald-400">🚜 ${v.name}</div>
+          <div>สถานะ: <b>${v.status}</b> (${v.speed} กม./ชม.)</div>
+          ${plotLine}
+          <div class="text-[13px] text-slate-300">อัปเดตล่าสุด: ${v.updatedAt || '-'}</div>
+          <a href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}" target="_blank"
+             class="inline-flex items-center justify-center gap-1.5 mt-1 bg-amber-500 text-slate-950 px-3 rounded-xl font-extrabold w-full">
+            🧭 นำทางไปรถคันนี้
+          </a>
+        </div>
+      `;
+    }
+
     function renderMarkers() {
       const list = getFiltered();
+      updateFilterEmptyBanner(list.length);
+      const hasAll = Boolean(window._PLANS_ALL_DATA);
       const activeIds = new Set();
+
       list.forEach(v => {
         activeIds.add(v.id);
         let cls = 'st-lost';
-        if (v.plot && v.plot.isOut) cls = 'st-out';
-        else if (v.status === 'วิ่ง') cls = 'st-run';
-        else if (v.status === 'จอดติดเครื่อง') cls = 'st-idle';
-        else if (v.status === 'ดับเครื่อง') cls = 'st-off';
+        let prefix = '🚜';
 
-        const prefix = (v.plot && v.plot.isOut) ? '🚨' : '🚜';
-        const html = `<div class="h-pin ${cls}"><div class="h-pin-body">${prefix} ${v.code || v.name}</div><div class="h-pin-arrow"></div></div>`;
+        if (!v.skipPlot && v.plot && v.plot.isOut) {
+          cls = 'st-out';
+          prefix = '🚨';
+        } else if (!v.skipPlot && hasAll && !v.plot) {
+          cls = 'st-unk';
+          prefix = '⚠️';
+        } else if (v.status === 'วิ่ง') {
+          cls = 'st-run';
+        } else if (v.status === 'จอดติดเครื่อง') {
+          cls = 'st-idle';
+        } else if (v.status === 'ดับเครื่อง') {
+          cls = 'st-off';
+        }
+
+        const label = v.code || v.name;
+        const pinKey = `${cls}|${prefix}|${label}`;
+        const html = `<div class="h-pin ${cls}"><div class="h-pin-body">${prefix} ${label}</div><div class="h-pin-arrow"></div></div>`;
+        const icon = L.divIcon({ className: '', html, iconSize: [68, 30], iconAnchor: [34, 30] });
+
         if (markers[v.id]) {
-          markers[v.id].setLatLng([v.lat, v.lng]);
+          const existing = markers[v.id];
+          existing.setLatLng([v.lat, v.lng]);
+          existing._vid = v.id;
+          if (existing._pinKey !== pinKey) {
+            existing.setIcon(icon);
+            existing._pinKey = pinKey;
+          }
+          if (existing.isPopupOpen && existing.isPopupOpen()) {
+            existing.setPopupContent(buildVehiclePopupHtml(v));
+          }
         } else {
-          const m = L.marker([v.lat, v.lng], {
-            icon: L.divIcon({ className: '', html, iconSize: [60, 28], iconAnchor: [30, 28] })
-          }).addTo(map);
+          const m = L.marker([v.lat, v.lng], { icon }).addTo(map);
+          m._vid = v.id;
+          m._pinKey = pinKey;
           m.on('click', () => {
-            const plotLine = v.plot
-              ? (v.plot.isOut
-                  ? `<div class="text-rose-400 font-bold">🚨 อยู่ในพื้นที่นอกแผน! (แปลง ${v.plot.code})</div>`
-                  : `<div class="text-cyan-300">📍 ในแผน: <b>${v.plot.code}</b> (${v.plot.area} ไร่)</div>`)
-              : `<div class="text-slate-400">⚪ อยู่นอกแปลง</div>`;
-            m.bindPopup(`
-              <div class="text-[14px] space-y-1.5 min-w-[200px]">
-                <div class="text-[16px] font-extrabold text-emerald-400">🚜 ${v.name}</div>
-                <div>สถานะ: <b>${v.status}</b> (${v.speed} กม./ชม.)</div>
-                ${plotLine}
-                <div class="text-[13px] text-slate-300">อัปเดตล่าสุด: ${v.updatedAt || '-'}</div>
-                <a href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}" target="_blank"
-                   class="inline-flex items-center justify-center gap-1.5 mt-1 bg-amber-500 text-slate-950 px-3 rounded-xl font-extrabold w-full">
-                  🧭 นำทางไปรถคันนี้
-                </a>
-              </div>
-            `).openPopup();
+            const cur = vehicles.find(x => x.id === m._vid) || v;
+            m.bindPopup(buildVehiclePopupHtml(cur)).openPopup();
           });
           markers[v.id] = m;
         }
@@ -2243,9 +2845,23 @@
       }
     }
 
-    // ================= 5b. ตำแหน่งปัจจุบันของฉัน + ตรวจอยู่ในแปลง/นอกแผน (งานที่ 6 — เก็บในเครื่องเท่านั้น) =================
+    // ================= 5b. ตำแหน่งปัจจุบันแบบ Google Maps (จุดน้ำเงิน + ลำแสงทิศทาง + watchPosition) =================
     let myLocMarker = null;
     let myLocCircle = null;
+    let myLocTrack = false;
+    let myLocWatchId = null;
+    let myLocHasFix = false;
+    let myLocLastFix = null; // { lat, lng, acc, ts }
+    let myLocLastBannerLatLng = null;
+    let myLocLastBannerTs = 0;
+    let myLocFollowPaused = false;
+    let myLocLastPausedRendered = false;
+    let myLocPausedByHidden = false;
+    let myLocErrStreak = 0;
+    let myLocHeading = null;
+    let myLocCompassBound = false;
+    let myLocCompassHasReading = false;
+    let myLocIosPermAsked = false;
 
     function haversineMeters(lat1, lng1, lat2, lng2) {
       const R = 6371000;
@@ -2298,58 +2914,115 @@
     }
 
     function closeMyLocBanner() {
+      // ปิดเฉพาะแบนเนอร์ด้วย ✕ ไม่หยุดการติดตามตำแหน่ง
       const b = document.getElementById('my-loc-banner');
       if (b) b.classList.add('hidden');
     }
 
-    async function locateMyPosition() {
-      const btn = document.getElementById('btn-locate-me');
-      if (!navigator.geolocation) {
-        showMyLocBanner(`<div class="font-extrabold text-rose-300">⚠️ อุปกรณ์นี้ไม่รองรับ GPS</div><div class="text-[13px] text-slate-300">เบราว์เซอร์ไม่รองรับการระบุตำแหน่ง แต่ยังดูแผนที่ได้ตามปกติ</div>`, '#f43f5e');
-        return;
-      }
-      if (!window._PLANS_ALL_DATA) {
-        if (btn) { btn.classList.add('locating'); btn.innerText = '⏳ กำลังโหลดข้อมูลแปลงทั้งหมด...'; }
-        try {
-          await ensurePlansAllLoaded();
-          matchVehiclePlots();
-          updateCounters();
-          renderMarkers();
-        } catch (err) {
-          if (btn) { btn.classList.remove('locating'); btn.innerText = '📍 ตำแหน่งของฉัน'; }
-          showMyLocBanner(`
-            <div class="text-[15px] font-extrabold text-rose-300">⚠️ โหลดข้อมูลแปลงทั้งหมดไม่สำเร็จ ลองอีกครั้ง</div>
-            <button type="button" onclick="locateMyPosition()" class="mt-2 bg-rose-600 text-white px-3.5 rounded-xl text-[13px] font-extrabold">ลองอีกครั้ง</button>`, '#f43f5e');
-          return;
-        }
-      }
-      if (btn) { btn.classList.add('locating'); btn.innerText = '⏳ กำลังหาตำแหน่ง...'; }
-      map.locate({ setView: true, maxZoom: 17, enableHighAccuracy: true, timeout: 10000 });
+    function buildMyLocIconHtml() {
+      const hasH = myLocHeading != null && !isNaN(myLocHeading);
+      const deg = hasH ? myLocHeading.toFixed(1) : '0';
+      return `
+        <div class="my-loc-icon ${hasH ? 'has-heading' : ''}" style="--my-loc-heading:${deg}deg;">
+          <svg class="my-loc-beam" viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <radialGradient id="myLocBeamGrad" cx="32" cy="32" r="30" gradientUnits="userSpaceOnUse">
+                <stop offset="14%" stop-color="#1a73e8" stop-opacity="0.58" />
+                <stop offset="68%" stop-color="#1a73e8" stop-opacity="0.24" />
+                <stop offset="100%" stop-color="#1a73e8" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <path d="M32 32 L16.1 6.56 A30 30 0 0 1 47.9 6.56 Z" fill="url(#myLocBeamGrad)" />
+          </svg>
+          <div class="my-loc-pulse"></div>
+          <div class="my-loc-dot"></div>
+        </div>`;
     }
 
-    map.on('locationfound', (e) => {
+    function applyHeadingToMarkerDom() {
+      if (!myLocMarker) return;
+      const el = myLocMarker.getElement && myLocMarker.getElement();
+      if (!el) return;
+      const iconBox = el.querySelector('.my-loc-icon');
+      if (!iconBox) return;
+      if (myLocHeading != null && !isNaN(myLocHeading)) {
+        iconBox.classList.add('has-heading');
+        iconBox.style.setProperty('--my-loc-heading', `${myLocHeading.toFixed(1)}deg`);
+      } else {
+        iconBox.classList.remove('has-heading');
+      }
+    }
+
+    function updateMyLocationHeading(rawDeg) {
+      if (rawDeg == null || isNaN(rawDeg)) {
+        myLocHeading = null;
+        applyHeadingToMarkerDom();
+        return;
+      }
+      const norm = ((Number(rawDeg) % 360) + 360) % 360;
+      if (myLocHeading != null) {
+        const diff = Math.abs(((norm - myLocHeading + 540) % 360) - 180);
+        if (diff < 2) return; // ลดการสั่นเมื่อเปลี่ยนน้อยกว่า 2°
+      }
+      myLocHeading = norm;
+      applyHeadingToMarkerDom();
+    }
+
+    function onDeviceOrientationEvent(e) {
+      if (!myLocTrack || !e) return;
+      let h = null;
+      if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) {
+        h = e.webkitCompassHeading;
+      } else if ((e.type === 'deviceorientationabsolute' || e.absolute === true) && typeof e.alpha === 'number' && !isNaN(e.alpha)) {
+        h = (360 - e.alpha) % 360;
+      }
+      if (h != null && !isNaN(h)) {
+        myLocCompassHasReading = true;
+        updateMyLocationHeading(h);
+      }
+    }
+
+    function attachCompassListeners() {
+      if (myLocCompassBound) return;
+      myLocCompassBound = true;
+      window.addEventListener('deviceorientationabsolute', onDeviceOrientationEvent, true);
+      window.addEventListener('deviceorientation', onDeviceOrientationEvent, true);
+    }
+
+    function detachCompassListeners() {
+      if (!myLocCompassBound) return;
+      myLocCompassBound = false;
+      myLocCompassHasReading = false;
+      window.removeEventListener('deviceorientationabsolute', onDeviceOrientationEvent, true);
+      window.removeEventListener('deviceorientation', onDeviceOrientationEvent, true);
+    }
+
+    function syncLocateButtonUI(state) {
       const btn = document.getElementById('btn-locate-me');
-      if (btn) { btn.classList.remove('locating'); btn.innerText = '📍 ตำแหน่งของฉัน'; }
+      if (!btn) return;
+      btn.classList.remove('locating', 'tracking');
+      if (state === 'locating') {
+        btn.classList.add('locating');
+        btn.innerText = '⏳ กำลังหาตำแหน่ง...';
+        btn.setAttribute('aria-pressed', 'true');
+      } else if (state === 'tracking') {
+        btn.classList.add('tracking');
+        btn.innerText = '🟢 ตำแหน่งปัจจุบัน (กำลังติดตาม)';
+        btn.setAttribute('aria-pressed', 'true');
+      } else {
+        btn.innerText = '📍 ตำแหน่งปัจจุบัน';
+        btn.setAttribute('aria-pressed', 'false');
+      }
+    }
 
-      const lat = e.latlng.lat;
-      const lng = e.latlng.lng;
-      const acc = Math.round(e.accuracy || 0);
-
-      if (myLocMarker) map.removeLayer(myLocMarker);
-      if (myLocCircle) map.removeLayer(myLocCircle);
-
-      myLocCircle = L.circle(e.latlng, {
-        radius: Math.max(acc, 10),
-        color: '#38bdf8', weight: 1.5, fillColor: '#38bdf8', fillOpacity: 0.18
-      }).addTo(map);
-
-      myLocMarker = L.circleMarker(e.latlng, {
-        radius: 9, color: '#ffffff', weight: 3, fillColor: '#2563eb', fillOpacity: 1
-      }).addTo(map);
-
+    function buildMyLocationAnalysisHtml(lat, lng, acc, ts) {
       const accWarn = acc > 150
         ? `<div class="text-[13px] text-amber-300 font-bold bg-amber-950/70 border border-amber-500/50 rounded-lg px-2.5 py-1">⚠️ สัญญาณ GPS ยังไม่แม่น (±${acc.toLocaleString()} ม.) รอสักครู่หรือย้ายไปที่โล่ง</div>`
-        : `<div class="text-[13px] text-slate-300">ความแม่นยำ GPS โดยประมาณ ±${acc.toLocaleString()} ม.</div>`;
+        : `<div class="text-[13px] text-slate-300">ความแม่นยำ GPS โดยประมาณ ±${acc.toLocaleString()} ม. · อัปเดตล่าสุด ${fmtClock(ts, true)}</div>`;
+
+      const recenterBtn = myLocFollowPaused
+        ? `<div class="pt-1"><button type="button" onclick="resumeMyLocationFollow()" class="bg-cyan-600 text-white px-3 py-1.5 rounded-xl text-[13px] font-extrabold shadow">🎯 กลับไปตำแหน่งปัจจุบัน</button></div>`
+        : '';
 
       const res = checkUserLocationInPlots(lat, lng);
       let bodyHtml = '';
@@ -2371,7 +3044,7 @@
           ${p.n ? `<div class="text-[14px] text-white">ชื่อแปลง: <b>${p.n}</b>${p.g ? ` (รถ ${p.g})` : ''}</div>` : ''}
           ${p.f ? `<div class="text-[13px] text-slate-200">ชาวไร่: ${p.f}</div>` : ''}
           <div class="pt-0.5">${stBadge}</div>
-          ${accWarn}`;
+          ${accWarn}${recenterBtn}`;
       } else {
         borderCol = '#f59e0b';
         let nearHtml = '';
@@ -2384,28 +3057,237 @@
         bodyHtml = `
           <div class="text-[15px] font-extrabold text-amber-300">📍 อยู่นอกแปลงในแผนที่โหลดอยู่ อาจอยู่นอกแผน</div>
           ${nearHtml}
-          ${accWarn}`;
+          ${accWarn}${recenterBtn}`;
+      }
+      return { bodyHtml, borderCol };
+    }
+
+    function refreshMyLocBannerNow(openBanner = false) {
+      if (!myLocLastFix) return;
+      const { lat, lng, acc, ts } = myLocLastFix;
+      const { bodyHtml, borderCol } = buildMyLocationAnalysisHtml(lat, lng, acc, ts);
+      if (myLocMarker) {
+        if (myLocMarker.getPopup && myLocMarker.getPopup()) {
+          myLocMarker.setPopupContent(`<div class="space-y-1.5 min-w-[205px]">${bodyHtml}</div>`);
+        } else {
+          myLocMarker.bindPopup(`<div class="space-y-1.5 min-w-[205px]">${bodyHtml}</div>`);
+        }
+      }
+      const b = document.getElementById('my-loc-banner');
+      if (openBanner || (b && !b.classList.contains('hidden'))) {
+        showMyLocBanner(bodyHtml, borderCol);
+      }
+      myLocLastBannerLatLng = [lat, lng];
+      myLocLastBannerTs = Date.now();
+      myLocLastPausedRendered = myLocFollowPaused;
+    }
+
+    function resumeMyLocationFollow() {
+      myLocFollowPaused = false;
+      if (myLocLastFix) {
+        map.setView([myLocLastFix.lat, myLocLastFix.lng], Math.max(map.getZoom(), 17), { animate: true });
+        refreshMyLocBannerNow(true);
+      }
+    }
+
+    function handleMyLocationFix(lat, lng, acc, coords) {
+      if (!myLocTrack) return;
+      myLocErrStreak = 0;
+      const cleanAcc = Math.round(acc || 0);
+      const nowTs = Date.now();
+      const latlng = L.latLng(lat, lng);
+      const isFirstFix = !myLocHasFix || !myLocMarker;
+      myLocLastFix = { lat, lng, acc: cleanAcc, ts: nowTs };
+
+      syncLocateButtonUI('tracking');
+
+      // แหล่งทิศทางสำรองจาก GPS เฉพาะเมื่อไม่มีเข็มทิศมือถือและเคลื่อนที่ > 0.5 m/s
+      if (!myLocCompassHasReading && coords && coords.heading != null && !isNaN(coords.heading) && (coords.speed == null || coords.speed > 0.5)) {
+        updateMyLocationHeading(coords.heading);
       }
 
-      myLocMarker.bindPopup(`<div class="space-y-1.5 min-w-[200px]">${bodyHtml}</div>`);
-      showMyLocBanner(bodyHtml, borderCol);
+      // วงความแม่นยำ: แสดงเฉพาะเมื่อ acc > 25 ม. (อยู่ใต้หมุดตำแหน่ง)
+      if (cleanAcc > 25) {
+        if (!myLocCircle) {
+          myLocCircle = L.circle(latlng, {
+            radius: Math.max(cleanAcc, 10),
+            color: '#1a73e8', weight: 1.2, fillColor: '#1a73e8', fillOpacity: 0.10,
+            interactive: false
+          }).addTo(map);
+        } else {
+          myLocCircle.setLatLng(latlng).setRadius(Math.max(cleanAcc, 10));
+          if (!map.hasLayer(myLocCircle)) myLocCircle.addTo(map);
+        }
+      } else if (myLocCircle && map.hasLayer(myLocCircle)) {
+        map.removeLayer(myLocCircle);
+      }
+
+      // หมุดจุดน้ำเงิน + ลำแสงทิศทาง (สร้างครั้งเดียวแล้ว setLatLng)
+      if (!myLocMarker) {
+        const divIcon = L.divIcon({
+          className: 'my-loc-wrapper',
+          html: buildMyLocIconHtml(),
+          iconSize: [64, 64],
+          iconAnchor: [32, 32]
+        });
+        myLocMarker = L.marker(latlng, { icon: divIcon, zIndexOffset: 1200 }).addTo(map);
+        myLocMarker.on('click', () => {
+          refreshMyLocBannerNow(true);
+        });
+      } else {
+        myLocMarker.setLatLng(latlng);
+      }
+      applyHeadingToMarkerDom();
+
+      if (isFirstFix) {
+        myLocHasFix = true;
+        map.setView(latlng, Math.max(map.getZoom(), 17));
+      } else if (!myLocFollowPaused) {
+        const innerBounds = map.getBounds().pad(-0.12);
+        if (!innerBounds.contains(latlng)) {
+          map.panTo(latlng, { animate: true });
+        }
+      }
+
+      const movedM = myLocLastBannerLatLng
+        ? haversineMeters(myLocLastBannerLatLng[0], myLocLastBannerLatLng[1], lat, lng)
+        : Infinity;
+      const elapsedMs = nowTs - myLocLastBannerTs;
+      if (isFirstFix || movedM >= 10 || elapsedMs >= 10000 || myLocLastPausedRendered !== myLocFollowPaused) {
+        refreshMyLocBannerNow(isFirstFix);
+      }
+    }
+
+    function onMyLocWatchPosition(pos) {
+      if (!pos || !pos.coords) return;
+      handleMyLocationFix(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, pos.coords);
+    }
+
+    function onMyLocWatchError(err) {
+      if (!myLocTrack) return;
+      const code = err && err.code;
+      if (code === 1) {
+        stopMyLocationTracking(false);
+        showMyLocBanner(`
+          <div class="text-[15px] font-extrabold text-rose-300">⚠️ ยังไม่ได้อนุญาตให้เว็บเข้าถึงตำแหน่ง (Location)</div>
+          <div class="text-[13px] text-slate-200">แตะไอคอนรูปกุญแจ/ตั้งค่าข้างแถบ URL → อนุญาตตำแหน่ง (Location) แล้วกด "📍 ตำแหน่งปัจจุบัน" อีกครั้ง (ยังใช้งานแผนที่ได้ตามปกติ)</div>`, '#f43f5e');
+        return;
+      }
+      myLocErrStreak += 1;
+      if (myLocHasFix) {
+        showMyLocBanner(`
+          <div class="text-[14px] font-extrabold text-amber-300">⏳ รอสัญญาณ GPS ใหม่...</div>
+          <div class="text-[13px] text-slate-200">ระบบยังติดตามตำแหน่งปัจจุบันอยู่ต่อเนื่อง</div>`, '#f59e0b');
+        return;
+      }
+      if (myLocErrStreak >= 2) {
+        stopMyLocationTracking(false);
+        const reason = code === 3 ? 'หมดเวลารอสัญญาณ GPS (Timeout)' : 'หาสัญญาณ GPS ไม่เจอ กรุณาลองใหม่ในที่โล่ง';
+        showMyLocBanner(`
+          <div class="text-[15px] font-extrabold text-rose-300">⚠️ ${reason}</div>
+          <div class="text-[13px] text-slate-200">เปิด GPS / Location บนมือถือ แล้วกด "📍 ตำแหน่งปัจจุบัน" อีกครั้ง (ยังใช้งานแผนที่ได้ตามปกติ)</div>`, '#f43f5e');
+      }
+    }
+
+    function startGeolocationWatch() {
+      if (myLocWatchId != null) {
+        try { navigator.geolocation.clearWatch(myLocWatchId); } catch (e) {}
+        myLocWatchId = null;
+      }
+      myLocWatchId = navigator.geolocation.watchPosition(
+        onMyLocWatchPosition,
+        onMyLocWatchError,
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
+    }
+
+    function stopMyLocationTracking(showStoppedMsg = true) {
+      myLocTrack = false;
+      myLocPausedByHidden = false;
+      myLocFollowPaused = false;
+      myLocHasFix = false;
+      myLocLastFix = null;
+      myLocLastBannerLatLng = null;
+      myLocHeading = null;
+      if (myLocWatchId != null && navigator.geolocation) {
+        try { navigator.geolocation.clearWatch(myLocWatchId); } catch (e) {}
+      }
+      myLocWatchId = null;
+      detachCompassListeners();
+      if (myLocMarker) { map.removeLayer(myLocMarker); myLocMarker = null; }
+      if (myLocCircle) { map.removeLayer(myLocCircle); myLocCircle = null; }
+      syncLocateButtonUI('idle');
+      if (showStoppedMsg) {
+        showMyLocBanner(`<div class="text-[14px] font-bold text-slate-200">⏹️ หยุดติดตามตำแหน่งแล้ว (แตะปุ่ม "📍 ตำแหน่งปัจจุบัน" อีกครั้งเพื่อติดตามใหม่)</div>`, '#64748b');
+      }
+    }
+
+    function locateMyPosition() {
+      // กดซ้ำขณะกำลังติดตาม = หยุดติดตาม
+      if (myLocTrack) {
+        stopMyLocationTracking(true);
+        return;
+      }
+      if (!navigator.geolocation) {
+        showMyLocBanner(`<div class="font-extrabold text-rose-300">⚠️ อุปกรณ์นี้ไม่รองรับ GPS</div><div class="text-[13px] text-slate-300">เบราว์เซอร์ไม่รองรับการระบุตำแหน่ง แต่ยังดูแผนที่ได้ตามปกติ</div>`, '#f43f5e');
+        return;
+      }
+
+      // ผูก listener เข็มทิศทันที (รองรับ Android Chrome / Desktop) และบน iOS Safari เรียก requestPermission() จาก user gesture โดยตรง
+      attachCompassListeners();
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function' && !myLocIosPermAsked) {
+        myLocIosPermAsked = true;
+        try {
+          DeviceOrientationEvent.requestPermission()
+            .then(state => { if (state === 'granted') attachCompassListeners(); })
+            .catch(() => {});
+        } catch (e) {}
+      }
+
+      // โหลด plans_all หลังบ้านคู่ขนานเพื่อตรวจแปลงนอกแผนให้ครบโดยไม่บล็อกการเริ่มจับ GPS
+      if (!window._PLANS_ALL_DATA) {
+        triggerBackgroundPlansAllLoad();
+      }
+
+      myLocTrack = true;
+      myLocFollowPaused = false;
+      myLocPausedByHidden = false;
+      myLocErrStreak = 0;
+      syncLocateButtonUI('locating');
+      startGeolocationWatch();
+    }
+
+    // หากผู้ใช้ลากแผนที่เองขณะกำลังติดตาม ให้พักการเลื่อนตามอัตโนมัติชั่วคราว (แต่จุด/ลำแสง/แบนเนอร์ยังอัปเดตต่อ)
+    map.on('dragstart', () => {
+      if (myLocTrack && myLocHasFix && !myLocFollowPaused) {
+        myLocFollowPaused = true;
+        refreshMyLocBannerNow(false);
+      }
     });
 
-    map.on('locationerror', (e) => {
-      const btn = document.getElementById('btn-locate-me');
-      if (btn) { btn.classList.remove('locating'); btn.innerText = '📍 ตำแหน่งของฉัน'; }
-      const code = e && e.code;
-      let reason = 'หาสัญญาณ GPS ไม่เจอ กรุณาลองใหม่ในที่โล่ง';
-      let guide = 'เปิด GPS / Location บนมือถือ แล้วกด "📍 ตำแหน่งของฉัน" อีกครั้ง';
-      if (code === 1) {
-        reason = 'ยังไม่ได้อนุญาตให้เว็บเข้าถึงตำแหน่ง (Location)';
-        guide = 'แตะไอคอนรูปกุญแจ/ตั้งค่าข้างแถบ URL → อนุญาตตำแหน่ง (Location) แล้วลองใหม่';
-      } else if (code === 3) {
-        reason = 'หมดเวลารอสัญญาณ GPS (Timeout)';
+    // ประหยัดแบตเตอรี่เมื่อซ่อนแท็บ/สลับแอป และเริ่มใหม่เมื่อกลับมาเปิดหน้า
+    document.addEventListener('visibilitychange', () => {
+      if (!myLocTrack) return;
+      if (document.hidden) {
+        myLocPausedByHidden = true;
+        if (myLocWatchId != null && navigator.geolocation) {
+          try { navigator.geolocation.clearWatch(myLocWatchId); } catch (e) {}
+          myLocWatchId = null;
+        }
+        detachCompassListeners();
+      } else if (myLocPausedByHidden) {
+        myLocPausedByHidden = false;
+        attachCompassListeners();
+        startGeolocationWatch();
       }
-      showMyLocBanner(`
-        <div class="text-[15px] font-extrabold text-rose-300">⚠️ ${reason}</div>
-        <div class="text-[13px] text-slate-200">${guide} (ยังใช้งานแผนที่ได้ตามปกติ)</div>`, '#f43f5e');
+    });
+
+    window.addEventListener('pagehide', () => {
+      if (myLocWatchId != null && navigator.geolocation) {
+        try { navigator.geolocation.clearWatch(myLocWatchId); } catch (e) {}
+        myLocWatchId = null;
+      }
+      detachCompassListeners();
     });
 
     async function fetchGroupWeather(lat, lng, feats = []) {
@@ -2478,6 +3360,28 @@
         });
       }
 
+      const isSingleGroup = !code.startsWith('MGR:') && !code.startsWith('SUP:');
+      const gpsCar = vehicles.find(v => (v.code || '').toUpperCase() === code.toUpperCase());
+
+      // กรณีรถไม่มีข้อมูลแผนในระบบ (เช่น T56): แสดงข้อมูลรถจาก GPS เท่านั้น ไม่ error
+      if (isSingleGroup && !isPlanGroup(code)) {
+        const wEl = document.getElementById('group-weather-badge');
+        if (wEl) wEl.innerText = '';
+        if (gpsCar && gpsCar.lat && gpsCar.lng) {
+          map.setView([gpsCar.lat, gpsCar.lng], 15);
+        }
+        document.getElementById('sb-title').innerText = `${code}: ไม่มีข้อมูลแผนในระบบ · ตำแหน่งจาก GPS`;
+        document.getElementById('sb-sub').innerText = gpsCar
+          ? `🟢 GPS: ${gpsCar.status} (${gpsCar.speed} กม./ชม.) · อัปเดต ${gpsCar.updatedAt || '-'}`
+          : '⚪ ออฟไลน์';
+        document.getElementById('sb-progress').innerHTML = `
+          <span class="bg-slate-700/80 text-slate-200 px-2.5 py-1 rounded font-bold">ℹ️ ไม่มีข้อมูลแผน/โซนในระบบ (แสดงข้อมูลรถเท่านั้น)</span>
+        `;
+        banner.classList.remove('hidden');
+        renderMarkers();
+        return;
+      }
+
       if (targetPlotsLayer && map.hasLayer(targetPlotsLayer)) map.removeLayer(targetPlotsLayer);
 
       const selSet = getSelectedGroupSet();
@@ -2507,7 +3411,6 @@
       });
       const remCnt = feats.length - mCnt - cCnt;
       const remArea = Math.max(0, totalArea - mArea - cArea);
-      const gpsCar = vehicles.find(v => v.code === code);
       const titleLabel = code.startsWith('MGR:') ? `⭐ สาย ${code.slice(4)}` : (code.startsWith('SUP:') ? `👤 กลุ่ม ${code.slice(4)}` : `เบอร์รถ ${code}`);
       document.getElementById('sb-title').innerText = `${titleLabel}: ${feats.length} แปลง (${totalArea.toFixed(1)} ไร่)`;
       document.getElementById('sb-sub').innerText = (code.startsWith('MGR:') || code.startsWith('SUP:'))
@@ -2539,21 +3442,32 @@
 
     function setFilter(f) {
       activeFilter = f;
-      const mapId = { 'all': 'flt-all', 'วิ่ง': 'flt-run', 'จอดติดเครื่อง': 'flt-idle', 'in_plan': 'flt-in', 'out_plan': 'flt-out' };
+      const mapId = {
+        'all': 'flt-all',
+        'วิ่ง': 'flt-run',
+        'จอดติดเครื่อง': 'flt-idle',
+        'in_plan': 'flt-in',
+        'out_plan': 'flt-out',
+        'out_unknown': 'flt-out-unknown',
+        'no_plan': 'flt-noplan'
+      };
       Object.values(mapId).forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('active', id === mapId[f]);
       });
-      renderMarkers();
-      if (f === 'out_plan' && !window._PLANS_ALL_DATA) {
-        showMapBannerMessage('⏳ กำลังโหลดข้อมูลแปลงทั้งหมด...');
+      if ((f === 'out_plan' || f === 'out_unknown') && !window._PLANS_ALL_DATA) {
+        renderMarkers();
+        showMapBannerMessage('⏳ กำลังตรวจสอบแปลงทั้งหมด...');
         refreshPlotsWithAllData().then(() => {
           const mapStatus = document.getElementById('map-status-banner');
           if (mapStatus && navigator.onLine && !lastFetchErrorMsg) mapStatus.classList.add('hidden');
+          renderMarkers();
         }).catch(() => {
-          showMapBannerMessage('⚠️ โหลดข้อมูลแปลงทั้งหมดไม่สำเร็จ ลองอีกครั้ง');
+          showMapBannerMessage('⚠️ ตรวจสอบรถนอกแผนไม่สำเร็จ · ลองใหม่');
         });
+        return;
       }
+      renderMarkers();
     }
 
     // ================= PWA Install Flow (Android / iOS / In-App / Legacy) =================
@@ -2787,6 +3701,7 @@
       renderMarkers();
     }
 
+    syncThemeButtons();
     populateDropdown();
     updateDashboard();
     renderVehicleListTab();
@@ -2794,6 +3709,9 @@
     updateInstallUI();
     switchTab(getTabFromHash(), { fromHash: true });
     refreshAllData();
+    if (navigator.onLine !== false) {
+      setTimeout(triggerBackgroundPlansAllLoad, 800);
+    }
     startGpsPolling();
     setInterval(updateFreshnessUI, 15000);
 
@@ -2811,5 +3729,6 @@
       }).catch(() => {});
     }
   </script>
+  <script src="assets/daily.js"></script>
 </body>
 </html>
