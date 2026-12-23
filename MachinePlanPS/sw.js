@@ -1,4 +1,4 @@
-var CACHE_NAME = 'ps-harvester-pwa-v10';
+var CACHE_NAME = 'ps-harvester-pwa-v12';
 
 // Critical files: if any of these fail, reject install so existing cache remains intact
 var CRITICAL_ASSETS = [
@@ -6,7 +6,10 @@ var CRITICAL_ASSETS = [
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './assets/app.css'
+  './assets/app.css',
+  './assets/outdoor.css',
+  './assets/daily.css',
+  './assets/daily.js'
 ];
 
 // Secondary assets: cached individually; failures warn but do not block install
@@ -53,7 +56,7 @@ self.addEventListener('install', function (event) {
         return Promise.all(
           OPTIONAL_ASSETS.map(function (assetUrl) {
             return cacheSingle(cache, assetUrl).catch(function (err) {
-              console.warn('[SW v10] Optional asset skipped:', assetUrl, err && err.message ? err.message : err);
+              console.warn('[SW v12] Optional asset skipped:', assetUrl, err && err.message ? err.message : err);
             });
           })
         );
