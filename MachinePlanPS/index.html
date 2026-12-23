@@ -119,20 +119,20 @@
     }
     #pwa-install-toast.hidden { display: none !important; }
 
-    /* Bottom Nav (4 Tabs — Mobile < 768px) */
+    /* Bottom Nav (5 Tabs — Mobile < 768px) */
     #bottom-nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
       height: var(--bnav-h);
       padding-top: 2px;
       padding-bottom: env(safe-area-inset-bottom);
       background: #0f172a; border-top: 1px solid #334155;
-      display: grid; grid-template-columns: repeat(4, 1fr);
+      display: grid; grid-template-columns: repeat(5, 1fr);
       align-items: center;
       box-shadow: 0 -4px 16px rgba(0,0,0,0.45);
     }
     .nav-btn {
       position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 3px; min-height: 52px; color: #94a3b8; font-size: 13px; font-weight: 600;
+      gap: 2px; min-height: 52px; color: #94a3b8; font-size: 11.5px; font-weight: 600;
       border-top: 3px solid transparent; padding-top: 4px;
     }
     .nav-btn.active { color: #38bdf8; font-weight: 800; border-top-color: #38bdf8; background: rgba(56,189,248,0.08); }
@@ -430,6 +430,10 @@
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
         <span>ประจำวัน</span>
       </button>
+      <button type="button" onclick="switchTab('factory')" id="topnav-factory" class="topnav-btn">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+        <span>ดูรถบรรทุก</span>
+      </button>
     </nav>
     <div class="flex items-center gap-2 shrink-0">
       <span id="topnav-sync-time" class="text-[13px] text-slate-300 truncate max-w-[160px]">⏳ กำลังโหลด...</span>
@@ -465,6 +469,10 @@
         <button type="button" onclick="switchTab('daily')" id="rail-daily" class="rail-btn">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
           <span>ประจำวัน</span>
+        </button>
+        <button type="button" onclick="switchTab('factory')" id="rail-factory" class="rail-btn">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+          <span>ดูรถบรรทุก</span>
         </button>
       </nav>
     </div>
@@ -519,20 +527,12 @@
             <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-700/70">
               <button type="button" onclick="switchTab('map'); setFilter('out_plan');"
                       class="chip-out-known bg-rose-950/80 border border-rose-500/60 text-rose-200 px-2.5 py-1 rounded-lg font-extrabold text-[13px] active:scale-95">
-                🚨 นอกแผน-มีในระบบ <b id="dash-gps-out">…</b>
-              </button>
-              <button type="button" onclick="switchTab('map'); setFilter('out_unknown');"
-                      class="chip-out-unknown bg-amber-950/70 border border-amber-500/60 text-amber-200 px-2.5 py-1 rounded-lg font-extrabold text-[13px] active:scale-95">
-                ⚠️ นอกแผน-ไม่มีในระบบ <b id="dash-gps-out-unknown">…</b>
-              </button>
-              <button type="button" onclick="switchTab('map'); setFilter('no_plan');"
-                      class="chip-noplan bg-slate-700/80 border border-slate-600 text-slate-200 px-2.5 py-1 rounded-lg font-bold text-[13px] active:scale-95">
-                ℹ️ ไม่มีข้อมูลแผน <b id="dash-gps-noplan">0</b>
+                🚨 นอกแผน <b id="dash-gps-out">…</b>
               </button>
             </div>
           </div>
 
-          <!-- กล่องแจ้งเตือนเฉพาะคันที่ "กำลังตัดนอกแผน" (2 กรณี) -->
+          <!-- กล่องแจ้งเตือนเฉพาะคันที่ "กำลังตัดนอกแผน" -->
           <div id="home-out-alert" class="hidden space-y-2" role="region" aria-label="แจ้งเตือนรถกำลังตัดนอกแผน">
             <div id="home-out-checking" class="hidden bg-slate-800/95 border border-slate-600 rounded-xl px-3.5 py-2.5 text-[13px] font-bold text-slate-200 flex items-center justify-between gap-2">
               <span id="home-out-checking-text">⏳ กำลังตรวจสอบรถนอกแผน...</span>
@@ -541,10 +541,6 @@
             <div id="home-alert-known" class="hidden alert-out-known bg-rose-950/95 border-2 border-rose-500 rounded-xl px-3.5 py-2.5 text-[13px] text-rose-100 shadow flex items-center justify-between gap-2">
               <span id="home-alert-known-text" class="font-bold line-clamp-2"></span>
               <button type="button" onclick="switchTab('map'); setFilter('out_plan');" class="bg-rose-600 text-white px-3 rounded-lg text-[13px] font-extrabold shrink-0">ดูรถ</button>
-            </div>
-            <div id="home-alert-unknown" class="hidden alert-out-unknown bg-amber-950/90 border-2 border-amber-500 rounded-xl px-3.5 py-2.5 text-[13px] text-amber-100 shadow flex items-center justify-between gap-2">
-              <span id="home-alert-unknown-text" class="font-bold line-clamp-2"></span>
-              <button type="button" onclick="switchTab('map'); setFilter('out_unknown');" class="bg-amber-500 text-slate-950 px-3 rounded-lg text-[13px] font-extrabold shrink-0">ดูรถ</button>
             </div>
           </div>
 
@@ -696,9 +692,7 @@
         <button type="button" onclick="setFilter('วิ่ง')" id="flt-run" class="flt-chip text-emerald-300 border-emerald-500/60">วิ่ง (<span id="cnt-run">0</span>)</button>
         <button type="button" onclick="setFilter('จอดติดเครื่อง')" id="flt-idle" class="flt-chip text-amber-300 border-amber-500/60">จอด (<span id="cnt-idle">0</span>)</button>
         <button type="button" onclick="setFilter('in_plan')" id="flt-in" class="flt-chip text-cyan-300 border-cyan-500/60">ในแปลง (<span id="cnt-in">0</span>)</button>
-        <button type="button" onclick="setFilter('out_plan')" id="flt-out" class="flt-chip text-rose-300 border-rose-500/60">🚨 นอกแผน-มีในระบบ (<span id="cnt-out">…</span>)</button>
-        <button type="button" onclick="setFilter('out_unknown')" id="flt-out-unknown" class="flt-chip text-amber-200 border-amber-500/60">⚠️ นอกแผน-ไม่มีในระบบ (<span id="cnt-out-unknown">…</span>)</button>
-        <button type="button" onclick="setFilter('no_plan')" id="flt-noplan" class="flt-chip text-slate-300 border-slate-500">ℹ️ ไม่มีข้อมูลแผน (<span id="cnt-noplan">0</span>)</button>
+        <button type="button" onclick="setFilter('out_plan')" id="flt-out" class="flt-chip text-rose-300 border-rose-500/60">🚨 นอกแผน (<span id="cnt-out">…</span>)</button>
       </div>
       <p class="text-[12px] text-slate-300 leading-snug">แจ้งเตือนเฉพาะคันที่กำลังตัด/ทำงาน (ไม่รวมรถวิ่งผ่านถนนหรือดับเครื่อง)</p>
 
@@ -720,15 +714,10 @@
           <button type="button" id="map-status-retry" onclick="refreshAllData()" class="bg-amber-500 text-slate-950 px-3 rounded-lg text-[13px] font-extrabold shrink-0">ลองใหม่</button>
         </div>
 
-        <!-- แจ้งเตือนรถตัดกำลังตัดนอกแผนบนหน้าจอแผนที่ (2 กรณี) -->
+        <!-- แจ้งเตือนรถตัดกำลังตัดนอกแผนบนหน้าจอแผนที่ -->
         <div id="out-of-plan-alert" class="hidden alert-out-known bg-rose-950/95 border-2 border-rose-500 rounded-xl px-3 py-2 text-[13px] text-rose-100 shadow-lg flex items-center justify-between gap-2">
           <span id="out-alert-text" class="font-bold line-clamp-2"></span>
           <button type="button" onclick="setFilter('out_plan')" class="bg-rose-600 text-white px-3 rounded-lg text-[13px] font-extrabold shrink-0">ดูรถ</button>
-        </div>
-
-        <div id="out-unknown-alert" class="hidden alert-out-unknown bg-amber-950/95 border-2 border-amber-500 rounded-xl px-3 py-2 text-[13px] text-amber-100 shadow-lg flex items-center justify-between gap-2">
-          <span id="out-unknown-alert-text" class="font-bold line-clamp-2"></span>
-          <button type="button" onclick="setFilter('out_unknown')" class="bg-amber-500 text-slate-950 px-3 rounded-lg text-[13px] font-extrabold shrink-0">ดูรถ</button>
         </div>
 
         <!-- สถานะว่างเมื่อตัวกรองไม่มีรถ -->
@@ -888,6 +877,11 @@
     <div id="daily-root"></div>
   </main>
 
+  <!-- ================= PAGE 5: รถบรรทุกที่โรงงาน (Factory Trucks) ================= -->
+  <main id="page-factory" class="tab-page" aria-label="รถบรรทุกที่โรงงานในรอบ">
+    <div id="factory-root"></div>
+  </main>
+
   <!-- Bottom Sheet รายละเอียดรถตัดรายคัน (แท็บประจำวัน) -->
   <div id="daily-sheet-wrap">
     <div id="daily-sheet-bg" class="hidden" data-act="close-sheet"></div>
@@ -904,7 +898,7 @@
     </section>
   </div>
 
-  <!-- ================= BOTTOM NAVIGATION (4 ICONS) ================= -->
+  <!-- ================= BOTTOM NAVIGATION (5 ICONS) ================= -->
   <nav id="bottom-nav" aria-label="แถบนำทางล่าง">
     <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-btn active" aria-current="page">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
@@ -921,6 +915,10 @@
     <button type="button" onclick="switchTab('daily')" id="nav-daily" class="nav-btn">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
       <span>ประจำวัน</span>
+    </button>
+    <button type="button" onclick="switchTab('factory')" id="nav-factory" class="nav-btn">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+      <span>ดูรถบรรทุก</span>
     </button>
   </nav>
 
@@ -1178,7 +1176,7 @@
     }
 
     // ================= 1. Tab Switching & Hash Routing =================
-    const VALID_TABS = ['home', 'map', 'list', 'daily'];
+    const VALID_TABS = ['home', 'map', 'list', 'daily', 'factory'];
     function getTabFromHash() {
       const raw = (location.hash || '').replace(/^#/, '').split('?')[0].trim().toLowerCase();
       return VALID_TABS.includes(raw) ? raw : 'home';
@@ -2596,47 +2594,34 @@
       const runCnt = vehicles.filter(v => v.status === 'วิ่ง').length;
       const idleCnt = vehicles.filter(v => v.status === 'จอดติดเครื่อง').length;
       const inCnt = vehicles.filter(v => !v.skipPlot && v.plot && !v.plot.isOut).length;
-      const noPlanCnt = vehicles.filter(v => v.skipPlot).length;
       const outKnownList = hasAll ? vehicles.filter(v => !v.skipPlot && v.plot && v.plot.isOut) : [];
-      const outUnknownList = hasAll ? vehicles.filter(v => !v.skipPlot && !v.plot) : [];
 
       document.getElementById('cnt-all').innerText = vehicles.length;
       document.getElementById('cnt-run').innerText = runCnt;
       document.getElementById('cnt-idle').innerText = idleCnt;
       document.getElementById('cnt-in').innerText = inCnt;
-      document.getElementById('cnt-noplan').innerText = noPlanCnt;
 
       document.getElementById('dash-gps-online').innerText = vehicles.length;
       document.getElementById('dash-gps-run').innerText = runCnt;
       document.getElementById('dash-gps-idle').innerText = idleCnt;
-      const dashNoPlan = document.getElementById('dash-gps-noplan');
-      if (dashNoPlan) dashNoPlan.innerText = noPlanCnt;
 
       const pendingLabel = plansAllLoadError ? '!' : '…';
       document.getElementById('cnt-out').innerText = hasAll ? outKnownList.length : pendingLabel;
-      document.getElementById('cnt-out-unknown').innerText = hasAll ? outUnknownList.length : pendingLabel;
       document.getElementById('dash-gps-out').innerText = hasAll ? outKnownList.length : pendingLabel;
-      const dashUnk = document.getElementById('dash-gps-out-unknown');
-      if (dashUnk) dashUnk.innerText = hasAll ? outUnknownList.length : pendingLabel;
 
-      // แจ้งเตือนเฉพาะคันที่เข้าเงื่อนไข "กำลังตัดนอกแผน"
+      // แจ้งเตือนเฉพาะคันที่กำลังตัดนอกแผน (มีในระบบ) — ไม่เตือนกรณีไม่มีในระบบและไม่ยุ่งกับ T56
       const cuttingKnown = hasAll ? outKnownList.filter(isCuttingOutKnown) : [];
-      const cuttingUnknown = hasAll ? outUnknownList.filter(isCuttingOutUnknown) : [];
 
       const mapKnownBox = document.getElementById('out-of-plan-alert');
-      const mapUnknownBox = document.getElementById('out-unknown-alert');
       const homeWrap = document.getElementById('home-out-alert');
       const homeChecking = document.getElementById('home-out-checking');
       const homeCheckingText = document.getElementById('home-out-checking-text');
       const homeRetryBtn = document.getElementById('home-out-retry-btn');
       const homeKnownBox = document.getElementById('home-alert-known');
-      const homeUnknownBox = document.getElementById('home-alert-unknown');
 
       if (!hasAll) {
         if (mapKnownBox) mapKnownBox.classList.add('hidden');
-        if (mapUnknownBox) mapUnknownBox.classList.add('hidden');
         if (homeKnownBox) homeKnownBox.classList.add('hidden');
-        if (homeUnknownBox) homeUnknownBox.classList.add('hidden');
         if (homeWrap && homeChecking && homeCheckingText) {
           if (plansAllLoadError) {
             homeCheckingText.innerText = '⚠️ ตรวจสอบรถนอกแผนไม่สำเร็จ · ลองใหม่';
@@ -2659,7 +2644,7 @@
       if (homeChecking) homeChecking.classList.add('hidden');
 
       if (cuttingKnown.length > 0) {
-        const txt = `🚨 กำลังตัดนอกแผน (มีในระบบ) ${cuttingKnown.length} คัน: ${formatVehicleCodeList(cuttingKnown)}`;
+        const txt = `🚨 กำลังตัดนอกแผน ${cuttingKnown.length} คัน: ${formatVehicleCodeList(cuttingKnown)}`;
         document.getElementById('out-alert-text').innerText = txt;
         if (mapKnownBox) mapKnownBox.classList.remove('hidden');
         if (homeKnownBox) {
@@ -2671,23 +2656,8 @@
         if (homeKnownBox) homeKnownBox.classList.add('hidden');
       }
 
-      if (cuttingUnknown.length > 0) {
-        const txtUnk = `⚠️ กำลังตัดนอกแผน (ไม่มีในระบบ) ${cuttingUnknown.length} คัน: ${formatVehicleCodeList(cuttingUnknown)}`;
-        if (mapUnknownBox) {
-          document.getElementById('out-unknown-alert-text').innerText = txtUnk;
-          mapUnknownBox.classList.remove('hidden');
-        }
-        if (homeUnknownBox) {
-          document.getElementById('home-alert-unknown-text').innerText = txtUnk;
-          homeUnknownBox.classList.remove('hidden');
-        }
-      } else {
-        if (mapUnknownBox) mapUnknownBox.classList.add('hidden');
-        if (homeUnknownBox) homeUnknownBox.classList.add('hidden');
-      }
-
       if (homeWrap) {
-        if (cuttingKnown.length > 0 || cuttingUnknown.length > 0) homeWrap.classList.remove('hidden');
+        if (cuttingKnown.length > 0) homeWrap.classList.remove('hidden');
         else homeWrap.classList.add('hidden');
       }
     }
@@ -2802,9 +2772,6 @@
         if (!v.skipPlot && v.plot && v.plot.isOut) {
           cls = 'st-out';
           prefix = '🚨';
-        } else if (!v.skipPlot && hasAll && !v.plot) {
-          cls = 'st-unk';
-          prefix = '⚠️';
         } else if (v.status === 'วิ่ง') {
           cls = 'st-run';
         } else if (v.status === 'จอดติดเครื่อง') {
