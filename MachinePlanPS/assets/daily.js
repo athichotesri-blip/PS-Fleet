@@ -39,6 +39,7 @@
     facOpen: {},
     timer: null,
     visible: false,
+    activeTab: 'daily',
     sheetCode: null,
     lastSummary: null
   };
@@ -421,6 +422,25 @@
 
   // ---------------- Rendering ----------------
   function root() { return document.getElementById('daily-root'); }
+  function factoryRoot() { return document.getElementById('factory-root'); }
+
+  function cycleBarHtml(b, ongoing, future, curCycle) {
+    return '<div class="dl-cycle-bar">' +
+      '<div class="dl-cycle-row">' +
+      '<button type="button" class="dl-btn" data-act="prev" aria-label="รอบวันก่อน">◀</button>' +
+      '<label class="dl-date-wrap"><span class="dl-cycle-title">รอบวันที่ ' + fmtDateTh(state.dateStr) + '</span>' +
+      '<input type="date" class="dl-date" data-act-date="1" value="' + state.dateStr + '" aria-label="เลือกวันที่ของรอบ"></label>' +
+      '<button type="button" class="dl-btn" data-act="next" aria-label="รอบวันถัดไป">▶</button>' +
+      '</div>' +
+      '<div class="dl-cycle-sub">' +
+      '<span class="dl-range">' + fmtFull(b.startMs) + ' → ' + fmtFull(b.endMs) + '</span>' +
+      (ongoing ? '<span class="dl-badge dl-badge-live">🟢 กำลังดำเนินอยู่</span>' : future ? '<span class="dl-badge dl-badge-future">⏳ ยังไม่เริ่มรอบ</span>' : '<span class="dl-badge dl-badge-done">✅ จบรอบแล้ว</span>') +
+      (state.dateStr !== curCycle ? '<button type="button" class="dl-btn dl-btn-sm" data-act="today">รอบปัจจุบัน</button>' : '') +
+      '<button type="button" class="dl-btn dl-btn-sm" data-act="refresh" aria-label="รีเฟรชข้อมูลประจำวัน">' + (state.loading ? '⏳' : '🔄') + ' รีเฟรช</button>' +
+      '</div>' +
+      '<div class="dl-sync">' + syncText() + '</div>' +
+      '</div>';
+  }
 
   function deltaHtml(cur, prev, unit, digits) {
     var d = cur - prev;
@@ -469,7 +489,8 @@
 
   function render() {
     var el = root();
-    if (!el) return;
+    var fel = factoryRoot();
+    if (!el && !fel) return;
     if (!state.dateStr) state.dateStr = getCurrentCycleDateStr();
     var s = buildDailySummary(state.dateStr);
     var prev = buildDailySummary(addDays(state.dateStr, -1));
@@ -480,137 +501,122 @@
     var future = now < b.startMs;
     var curCycle = getCurrentCycleDateStr();
     var noData = !state.events.length;
-
-    var html = '';
-    // 1) แถบรอบ (sticky)
-    html += '<div class="dl-cycle-bar">' +
-      '<div class="dl-cycle-row">' +
-      '<button type="button" class="dl-btn" data-act="prev" aria-label="รอบวันก่อน">◀</button>' +
-      '<label class="dl-date-wrap"><span class="dl-cycle-title">รอบวันที่ ' + fmtDateTh(state.dateStr) + '</span>' +
-      '<input type="date" id="daily-date" class="dl-date" value="' + state.dateStr + '" aria-label="เลือกวันที่ของรอบ"></label>' +
-      '<button type="button" class="dl-btn" data-act="next" aria-label="รอบวันถัดไป">▶</button>' +
-      '</div>' +
-      '<div class="dl-cycle-sub">' +
-      '<span id="daily-range" class="dl-range">' + fmtFull(b.startMs) + ' → ' + fmtFull(b.endMs) + '</span>' +
-      (ongoing ? '<span class="dl-badge dl-badge-live">🟢 กำลังดำเนินอยู่</span>' : future ? '<span class="dl-badge dl-badge-future">⏳ ยังไม่เริ่มรอบ</span>' : '<span class="dl-badge dl-badge-done">✅ จบรอบแล้ว</span>') +
-      (state.dateStr !== curCycle ? '<button type="button" class="dl-btn dl-btn-sm" data-act="today">รอบปัจจุบัน</button>' : '') +
-      '<button type="button" class="dl-btn dl-btn-sm" data-act="refresh" aria-label="รีเฟรชข้อมูลประจำวัน">' + (state.loading ? '⏳' : '🔄') + ' รีเฟรช</button>' +
-      '</div>' +
-      '<div class="dl-sync">' + syncText() + '</div>' +
-      '</div>';
+    var barHtml = cycleBarHtml(b, ongoing, future, curCycle);
 
     if (noData && state.loading) {
-      html += '<div class="dl-skel-grid">' + new Array(5).join('<div class="dl-skel"></div>') + '</div>';
-      el.innerHTML = html;
+      var skel = barHtml + '<div class="dl-skel-grid">' + new Array(5).join('<div class="dl-skel"></div>') + '</div>';
+      if (el) el.innerHTML = skel;
+      if (fel) fel.innerHTML = skel;
       return;
     }
     if (noData && state.loadError) {
-      html += '<div class="dl-error"><b>⚠️ โหลดข้อมูลประจำวันไม่สำเร็จ</b><div>' + esc(state.loadError) + '</div>' +
+      var errHtml = barHtml + '<div class="dl-error"><b>⚠️ โหลดข้อมูลประจำวันไม่สำเร็จ</b><div>' + esc(state.loadError) + '</div>' +
         '<button type="button" class="dl-btn" data-act="refresh">ลองใหม่</button></div>';
-      el.innerHTML = html;
+      if (el) el.innerHTML = errHtml;
+      if (fel) fel.innerHTML = errHtml;
       return;
     }
 
-    // 2) KPI 2×2
-    html += '<section class="dl-kpis" aria-label="ตัวชี้วัดหลักของรอบ">' +
-      '<div class="dl-kpi dl-kpi-tons"><div class="dl-kpi-h">⚖️ ตันสุทธิในรอบ</div><div class="dl-kpi-v" id="daily-kpi-tons">' + fmtTons(s.totals.tons) + '</div><div class="dl-kpi-u">ตัน</div>' + deltaHtml(s.totals.tons, prev.totals.tons, 'ตัน', true) + '</div>' +
-      '<div class="dl-kpi dl-kpi-out"><div class="dl-kpi-h">🚛 ตู้ชั่งออกในรอบ</div><div class="dl-kpi-v" id="daily-kpi-out">' + fmtInt(s.totals.outCnt) + '</div><div class="dl-kpi-u">ตู้ (เที่ยว)</div>' + deltaHtml(s.totals.outCnt, prev.totals.outCnt, 'ตู้', false) + '</div>' +
-      '<div class="dl-kpi dl-kpi-cut"><div class="dl-kpi-h">🚜 รถตัดที่มีผลงาน</div><div class="dl-kpi-v" id="daily-kpi-active">' + s.activeCutters + '<small> / ' + s.groups.length + '</small></div><div class="dl-kpi-u">คัน</div>' + deltaHtml(s.activeCutters, prev.activeCutters, 'คัน', false) + '</div>' +
-      '<div class="dl-kpi dl-kpi-fac" data-act="goto-factory" role="button" tabindex="0"><div class="dl-kpi-h">🏭 รถบรรทุกในโรงงาน</div><div class="dl-kpi-v" id="daily-kpi-factory">' + fmtInt(s.plates.wait + s.plates.inRoom) + '</div><div class="dl-kpi-u">คัน (ตามคิว)</div><div class="dl-kpi-sub">จากรถที่แจ้งคิวในรอบนี้ <b id="daily-kpi-plates">' + fmtInt(s.plates.cycle) + '</b> คัน</div></div>' +
-      '</section>';
+    // ---- หน้า 1: แท็บ "ประจำวัน" (KPI + Top 3 + ไทม์ไลน์ + รถตัด 80 คัน) ----
+    if (el) {
+      var html = barHtml;
 
-    // 3) Top 3
-    var top = s.ranked.slice(0, 3);
-    html += '<section class="dl-section"><h3 class="dl-h">🏆 Top 3 รถตัดในรอบนี้</h3>';
-    if (!top.length) html += '<div class="dl-empty">ยังไม่มีรถตัดที่มียอดชั่งออกในรอบนี้</div>';
-    else {
-      html += '<div class="dl-podium">';
-      var medals = ['🥇', '🥈', '🥉'];
-      top.forEach(function (g, i) {
-        html += '<button type="button" class="dl-pod dl-pod-' + (i + 1) + '" data-act="open" data-code="' + esc(g.code) + '">' +
-          '<span class="dl-pod-medal">' + medals[i] + '</span><span class="dl-pod-code">' + esc(g.code) + '</span>' +
-          '<span class="dl-pod-tons">' + fmtTons(g.tons) + ' <small>ตัน</small></span><span class="dl-pod-trips">' + g.outCnt + ' เที่ยว</span></button>';
-      });
-      html += '</div>';
-    }
-    html += '</section>';
+      // KPI 2×2
+      html += '<section class="dl-kpis" aria-label="ตัวชี้วัดหลักของรอบ">' +
+        '<div class="dl-kpi dl-kpi-tons"><div class="dl-kpi-h">⚖️ ตันสุทธิในรอบ</div><div class="dl-kpi-v" id="daily-kpi-tons">' + fmtTons(s.totals.tons) + '</div><div class="dl-kpi-u">ตัน</div>' + deltaHtml(s.totals.tons, prev.totals.tons, 'ตัน', true) + '</div>' +
+        '<div class="dl-kpi dl-kpi-out"><div class="dl-kpi-h">🚛 ตู้ชั่งออกในรอบ</div><div class="dl-kpi-v" id="daily-kpi-out">' + fmtInt(s.totals.outCnt) + '</div><div class="dl-kpi-u">ตู้ (เที่ยว)</div>' + deltaHtml(s.totals.outCnt, prev.totals.outCnt, 'ตู้', false) + '</div>' +
+        '<div class="dl-kpi dl-kpi-cut"><div class="dl-kpi-h">🚜 รถตัดที่มีผลงาน</div><div class="dl-kpi-v" id="daily-kpi-active">' + s.activeCutters + '<small> / ' + s.groups.length + '</small></div><div class="dl-kpi-u">คัน</div>' + deltaHtml(s.activeCutters, prev.activeCutters, 'คัน', false) + '</div>' +
+        '<div class="dl-kpi dl-kpi-fac" data-act="goto-factory" role="button" tabindex="0"><div class="dl-kpi-h">🏭 รถบรรทุกในโรงงาน</div><div class="dl-kpi-v" id="daily-kpi-factory">' + fmtInt(s.plates.wait + s.plates.inRoom) + '</div><div class="dl-kpi-u">คัน (แตะเพื่อดูรายละเอียด)</div><div class="dl-kpi-sub">แจ้งคิวในรอบ <b id="daily-kpi-plates">' + fmtInt(s.plates.cycle) + '</b> คัน</div></div>' +
+        '</section>';
 
-    // 4) กริดรถตัด 80 คัน
-    var mgrs = {}, sups = {};
-    s.groups.forEach(function (g) { if (g.manager) mgrs[g.manager] = 1; if (g.supervisor && (!state.mgr || g.manager === state.mgr)) sups[g.supervisor] = 1; });
-    var list = filteredGroups(s);
-    html += '<section class="dl-section" id="daily-grid-section"><div class="dl-h-row"><h3 class="dl-h">🚜 รถตัดทั้ง ' + s.groups.length + ' คัน</h3><span class="dl-count" id="daily-grid-count">แสดง ' + list.length + ' คัน</span></div>' +
-      '<div class="dl-tools">' +
-      '<input type="search" id="daily-search" class="dl-input" placeholder="🔍 ค้นหาเบอร์รถ / ชื่อ" value="' + esc(state.search) + '" aria-label="ค้นหารถตัด">' +
-      '<div class="dl-selects"><select id="daily-mgr" class="dl-input" aria-label="กรองตามรองผู้จัดการ"><option value="">⭐ รองผู้จัดการ: ทั้งหมด</option>' +
-      Object.keys(mgrs).sort().map(function (m) { return '<option value="' + esc(m) + '"' + (state.mgr === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>' +
-      '<select id="daily-sup" class="dl-input" aria-label="กรองตามหัวหน้าหน่วย"><option value="">👤 หัวหน้าหน่วย: ทั้งหมด</option>' +
-      Object.keys(sups).sort().map(function (m) { return '<option value="' + esc(m) + '"' + (state.sup === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="dl-chips" role="group" aria-label="เรียงลำดับ">' + chip('sort', 'tons', 'ตันมากสุด', state.sort) + chip('sort', 'code', 'เบอร์รถ', state.sort) + chip('sort', 'trips', 'เที่ยวมากสุด', state.sort) + chip('sort', 'idle', 'ยังไม่ออกงาน', state.sort) + '</div>' +
-      '<div class="dl-chips" role="group" aria-label="ตัวกรอง">' + chip('filter', 'all', 'ทั้งหมด', state.filter) + chip('filter', 'active', 'มีผลงาน', state.filter) + chip('filter', 'idle', 'ยังไม่มีผลงาน', state.filter) + '</div>' +
-      '</div>';
-    if (!list.length) html += '<div class="dl-empty">ไม่พบรถตัดตามเงื่อนไขที่เลือก</div>';
-    html += '<div class="dl-grid" id="daily-grid">';
-    list.forEach(function (g) {
-      var pct = s.maxTons > 0 ? Math.max(0, Math.min(100, g.tons / s.maxTons * 100)) : 0;
-      var pg = prev.groupMap[g.code];
-      var badge = '';
-      if (g.outCnt > 0 && pg && pg.outCnt === 0) badge = '<span class="dl-new">NEW</span>';
-      else if (pg && g.tons > pg.tons + 0.005 && g.outCnt > 0) badge = '<span class="dl-up-badge">▲</span>';
-      html += '<article class="dl-card' + (g.outCnt ? '' : ' dl-card-idle') + '" data-code="' + esc(g.code) + '">' +
-        '<button type="button" class="dl-card-main" data-act="open" data-code="' + esc(g.code) + '" aria-label="ดูรายละเอียดรถตัด ' + esc(g.code) + '">' +
-        '<div class="dl-card-top"><span class="dl-rank">' + (g.rank ? '#' + g.rank : '—') + '</span><span class="dl-code">' + esc(g.code) + '</span>' + badge + '</div>' +
-        '<div class="dl-card-team">' + esc(g.supervisor || g.manager || 'ไม่ระบุโซน') + '</div>' +
-        (g.outCnt ? '<div class="dl-card-tons">' + fmtTons(g.tons) + ' <small>ตัน</small></div><div class="dl-card-trips">เที่ยว ' + g.outCnt + ' ตู้</div>'
-          : '<div class="dl-card-tons dl-muted">0.00 <small>ตัน</small></div><div class="dl-card-trips dl-muted">— ยังไม่ออกงาน</div>') +
-        '<div class="dl-bar"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
-        '</button>' +
-        '<button type="button" class="dl-card-foot" data-act="open-trucks" data-code="' + esc(g.code) + '">' + truckLineHtml(g) + '</button>' +
-        '</article>';
-    });
-    html += '</div>';
-    if (s.extra.length || s.unknown.rows.length) {
-      html += '<div class="dl-extra">';
-      s.extra.forEach(function (g) {
-        html += '<button type="button" class="dl-extra-item" data-act="open" data-code="' + esc(g.code) + '">ℹ️ ' + esc(g.code) + ' (นอกกลุ่ม 80 คัน): ' + g.rows.length + ' แถว · ' + fmtTons(g.tons) + ' ตัน</button>';
-      });
-      if (s.unknown.rows.length) {
-        html += '<button type="button" class="dl-extra-item dl-warn" data-act="open" data-code="__unknown">⚠️ ไม่ระบุรถตัด (' + s.unknown.rows.length + ' แถว, ' + fmtTons(s.unknown.tons) + ' ตัน)</button>';
+      // Top 3
+      var top = s.ranked.slice(0, 3);
+      html += '<section class="dl-section"><h3 class="dl-h">🏆 Top 3 รถตัดในรอบนี้</h3>';
+      if (!top.length) html += '<div class="dl-empty">ยังไม่มีรถตัดที่มียอดชั่งออกในรอบนี้</div>';
+      else {
+        html += '<div class="dl-podium">';
+        var medals = ['🥇', '🥈', '🥉'];
+        top.forEach(function (g, i) {
+          html += '<button type="button" class="dl-pod dl-pod-' + (i + 1) + '" data-act="open" data-code="' + esc(g.code) + '">' +
+            '<span class="dl-pod-medal">' + medals[i] + '</span><span class="dl-pod-code">' + esc(g.code) + '</span>' +
+            '<span class="dl-pod-tons">' + fmtTons(g.tons) + ' <small>ตัน</small></span><span class="dl-pod-trips">' + g.outCnt + ' เที่ยว</span></button>';
+        });
+        html += '</div>';
       }
+      html += '</section>';
+
+      // ไทม์ไลน์ชั่งออกรายชั่วโมง
+      var maxOut = 0;
+      s.hourly.forEach(function (h) { if (h.out > maxOut) maxOut = h.out; });
+      html += '<section class="dl-section"><h3 class="dl-h">⏱️ ไทม์ไลน์ชั่งออกรายชั่วโมง</h3><div class="dl-timeline" role="list">';
+      s.hourly.forEach(function (h, i) {
+        var hour = (15 + i) % 24;
+        var hp = maxOut ? Math.round(h.out / maxOut * 100) : 0;
+        html += '<div class="dl-tl-col" role="listitem" tabindex="0" title="' + pad2(hour) + ':00 · ' + h.out + ' ตู้ · ' + fmtTons(h.tons) + ' ตัน" aria-label="' + pad2(hour) + ':00 น. ชั่งออก ' + h.out + ' ตู้ ' + fmtTons(h.tons) + ' ตัน">' +
+          '<span class="dl-tl-val">' + (h.out || '') + '</span><span class="dl-tl-bar" style="height:' + hp + '%"></span><span class="dl-tl-lbl">' + pad2(hour) + '</span></div>';
+      });
+      html += '</div></section>';
+
+      // กริดรถตัด 80 คัน
+      var mgrs = {}, sups = {};
+      s.groups.forEach(function (g) { if (g.manager) mgrs[g.manager] = 1; if (g.supervisor && (!state.mgr || g.manager === state.mgr)) sups[g.supervisor] = 1; });
+      var list = filteredGroups(s);
+      html += '<section class="dl-section" id="daily-grid-section"><div class="dl-h-row"><h3 class="dl-h">🚜 รถตัดทั้ง ' + s.groups.length + ' คัน</h3><span class="dl-count" id="daily-grid-count">แสดง ' + list.length + ' คัน</span></div>' +
+        '<div class="dl-tools">' +
+        '<input type="search" id="daily-search" class="dl-input" placeholder="🔍 ค้นหาเบอร์รถ / ชื่อ" value="' + esc(state.search) + '" aria-label="ค้นหารถตัด">' +
+        '<div class="dl-selects"><select id="daily-mgr" class="dl-input" aria-label="กรองตามรองผู้จัดการ"><option value="">⭐ รองผู้จัดการ: ทั้งหมด</option>' +
+        Object.keys(mgrs).sort().map(function (m) { return '<option value="' + esc(m) + '"' + (state.mgr === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>' +
+        '<select id="daily-sup" class="dl-input" aria-label="กรองตามหัวหน้าหน่วย"><option value="">👤 หัวหน้าหน่วย: ทั้งหมด</option>' +
+        Object.keys(sups).sort().map(function (m) { return '<option value="' + esc(m) + '"' + (state.sup === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="dl-chips" role="group" aria-label="เรียงลำดับ">' + chip('sort', 'tons', 'ตันมากสุด', state.sort) + chip('sort', 'code', 'เบอร์รถ', state.sort) + chip('sort', 'trips', 'เที่ยวมากสุด', state.sort) + chip('sort', 'idle', 'ยังไม่ออกงาน', state.sort) + '</div>' +
+        '<div class="dl-chips" role="group" aria-label="ตัวกรอง">' + chip('filter', 'all', 'ทั้งหมด', state.filter) + chip('filter', 'active', 'มีผลงาน', state.filter) + chip('filter', 'idle', 'ยังไม่มีผลงาน', state.filter) + '</div>' +
+        '</div>';
+      if (!list.length) html += '<div class="dl-empty">ไม่พบรถตัดตามเงื่อนไขที่เลือก</div>';
+      html += '<div class="dl-grid" id="daily-grid">';
+      list.forEach(function (g) {
+        var pct = s.maxTons > 0 ? Math.max(0, Math.min(100, g.tons / s.maxTons * 100)) : 0;
+        var pg = prev.groupMap[g.code];
+        var badge = '';
+        if (g.outCnt > 0 && pg && pg.outCnt === 0) badge = '<span class="dl-new">NEW</span>';
+        else if (pg && g.tons > pg.tons + 0.005 && g.outCnt > 0) badge = '<span class="dl-up-badge">▲</span>';
+        html += '<article class="dl-card' + (g.outCnt ? '' : ' dl-card-idle') + '" data-code="' + esc(g.code) + '">' +
+          '<button type="button" class="dl-card-main" data-act="open" data-code="' + esc(g.code) + '" aria-label="ดูรายละเอียดรถตัด ' + esc(g.code) + '">' +
+          '<div class="dl-card-top"><span class="dl-rank">' + (g.rank ? '#' + g.rank : '—') + '</span><span class="dl-code">' + esc(g.code) + '</span>' + badge + '</div>' +
+          '<div class="dl-card-team">' + esc(g.supervisor || g.manager || 'ไม่ระบุโซน') + '</div>' +
+          (g.outCnt ? '<div class="dl-card-tons">' + fmtTons(g.tons) + ' <small>ตัน</small></div><div class="dl-card-trips">เที่ยว ' + g.outCnt + ' ตู้</div>'
+            : '<div class="dl-card-tons dl-muted">0.00 <small>ตัน</small></div><div class="dl-card-trips dl-muted">— ยังไม่ออกงาน</div>') +
+          '<div class="dl-bar"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
+          '</button>' +
+          '<button type="button" class="dl-card-foot" data-act="open-trucks" data-code="' + esc(g.code) + '">' + truckLineHtml(g) + '</button>' +
+          '</article>';
+      });
       html += '</div>';
+      if (s.extra.length || s.unknown.rows.length) {
+        html += '<div class="dl-extra">';
+        s.extra.forEach(function (g) {
+          html += '<button type="button" class="dl-extra-item" data-act="open" data-code="' + esc(g.code) + '">ℹ️ ' + esc(g.code) + ' (นอกกลุ่ม 80 คัน): ' + g.rows.length + ' แถว · ' + fmtTons(g.tons) + ' ตัน</button>';
+        });
+        if (s.unknown.rows.length) {
+          html += '<button type="button" class="dl-extra-item dl-warn" data-act="open" data-code="__unknown">⚠️ ไม่ระบุรถตัด (' + s.unknown.rows.length + ' แถว, ' + fmtTons(s.unknown.tons) + ' ตัน)</button>';
+        }
+        html += '</div>';
+      }
+      html += '</section>';
+
+      var sc = document.getElementById('page-daily') || el;
+      var y = sc.scrollTop;
+      el.innerHTML = html;
+      sc.scrollTop = y;
     }
-    html += '</section>';
 
-    // 5) แผงรถบรรทุกที่โรงงาน
-    html += renderFactory(s, ongoing, future);
+    // ---- หน้า 2: แท็บ "รถโรงงาน" (แผงรถบรรทุกที่โรงงานแยกหน้าชัดเจน) ----
+    if (fel) {
+      var fsc = document.getElementById('page-factory') || fel;
+      var fy = fsc.scrollTop;
+      fel.innerHTML = barHtml + renderFactory(s, ongoing, future);
+      fsc.scrollTop = fy;
+    }
 
-    // 6) ไทม์ไลน์รายชั่วโมง
-    var maxOut = 0;
-    s.hourly.forEach(function (h) { if (h.out > maxOut) maxOut = h.out; });
-    html += '<section class="dl-section"><h3 class="dl-h">⏱️ ไทม์ไลน์ชั่งออกรายชั่วโมง</h3><div class="dl-timeline" role="list">';
-    s.hourly.forEach(function (h, i) {
-      var hour = (15 + i) % 24;
-      var hp = maxOut ? Math.round(h.out / maxOut * 100) : 0;
-      html += '<div class="dl-tl-col" role="listitem" tabindex="0" title="' + pad2(hour) + ':00 · ' + h.out + ' ตู้ · ' + fmtTons(h.tons) + ' ตัน" aria-label="' + pad2(hour) + ':00 น. ชั่งออก ' + h.out + ' ตู้ ' + fmtTons(h.tons) + ' ตัน">' +
-        '<span class="dl-tl-val">' + (h.out || '') + '</span><span class="dl-tl-bar" style="height:' + hp + '%"></span><span class="dl-tl-lbl">' + pad2(hour) + '</span></div>';
-    });
-    html += '</div></section>';
-
-    // 7) หมายเหตุข้อมูล
-    html += '<section class="dl-section dl-notes"><h3 class="dl-h">ℹ️ หมายเหตุข้อมูล</h3><ul>' +
-      '<li>แถวในรอบ ' + fmtInt(s.totals.rows) + ' แถว · แจ้งคิว ' + fmtInt(s.totals.queueCnt) + ' · ชั่งเข้า ' + fmtInt(s.totals.inCnt) + ' · ชั่งออก ' + fmtInt(s.totals.outCnt) + '</li>' +
-      '<li>สถานะปัจจุบันของแถวในรอบ: รอชั่ง ' + s.totals.qStatus + ' · อยู่ในห้องชั่ง ' + s.totals.inStatus + ' · ชั่งออกแล้ว ' + s.totals.outStatus + '</li>' +
-      '<li>รวมแถวพ่วง (.1) ' + s.notes.childRows + ' แถว (มีน้ำหนักเอง ' + s.notes.childTonsRows + ' แถว ' + fmtTons(s.notes.childTons) + ' ตัน) นับรวมตามที่ API ส่งมา</li>' +
-      (s.notes.outNoTime ? '<li>⚠️ ไม่มีเวลาชั่งออกที่ตรงวันชั่ง ' + s.notes.outNoTime + ' รายการ (นับตามวันที่ชั่งออก แสดงเวลา "-")</li>' : '') +
-      (s.unknown.rows.length ? '<li>⚠️ แถวที่ระบุรถตัดไม่ได้ ' + s.unknown.rows.length + ' แถว (รวมในยอดแล้ว)</li>' : '') +
-      '<li>นับตามเหตุการณ์ที่เกิดในรอบ รถคันเดียวอาจอยู่ในหลายขั้นตอน · สถานะและเวลาชั่งใช้ detected_in_at / detected_out_at เหมือนเว็บ Truck Check (เป็นเวลาที่ระบบบันทึก อาจต่างจากเวลาชั่งจริงเล็กน้อย)</li>' +
-      '<li>รถบรรทุกนับเฉพาะทะเบียนที่มีแถวคิวในรอบ (ชีท API แจ้งคิว) · ไม่มี GPS รถบรรทุก</li>' +
-      '</ul></section>';
-
-    var sc = document.getElementById('page-daily') || el;
-    var y = sc.scrollTop;
-    el.innerHTML = html;
-    sc.scrollTop = y;
     if (state.sheetCode) renderSheet();
   }
 
@@ -805,7 +811,7 @@
     else if (act === 'open') openSheet(code, false);
     else if (act === 'open-trucks') openSheet(code, true);
     else if (act === 'close-sheet') closeSheet();
-    else if (act === 'goto-factory') { var f = document.getElementById('daily-factory'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (act === 'goto-factory') { if (typeof switchTab === 'function') switchTab('factory'); }
     else if (act === 'goto-map') {
       closeSheet();
       if (typeof switchTab === 'function') switchTab('map');
@@ -834,7 +840,7 @@
   }
   function onChange(ev) {
     var id = ev.target.id;
-    if (id === 'daily-date') setDate(ev.target.value);
+    if (id === 'daily-date' || (ev.target.getAttribute && ev.target.getAttribute('data-act-date'))) setDate(ev.target.value);
     else if (id === 'daily-mgr') { state.mgr = ev.target.value; state.sup = ''; render(); }
     else if (id === 'daily-sup') { state.sup = ev.target.value; render(); }
   }
@@ -857,9 +863,10 @@
     handle.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') { start(e); window.addEventListener('pointermove', move); window.addEventListener('pointerup', function up() { end(); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); }); } });
   }
 
-  // เรียกจาก switchTab() ของ index.html
+  // เรียกจาก switchTab() ของ index.html (รองรับทั้งแท็บ 'daily' และ 'factory')
   function onTabChange(tab) {
-    var vis = tab === 'daily';
+    var vis = (tab === 'daily' || tab === 'factory');
+    if (vis) state.activeTab = tab;
     if (vis === state.visible) { if (vis) loadDaily(false); return; }
     state.visible = vis;
     if (vis) {
@@ -873,17 +880,20 @@
   }
 
   function init() {
-    var page = document.getElementById('page-daily');
-    if (!page) return;
-    page.addEventListener('click', onClick);
-    page.addEventListener('input', onInput);
-    page.addEventListener('change', onChange);
+    ['page-daily', 'page-factory'].forEach(function (pid) {
+      var pg = document.getElementById(pid);
+      if (!pg) return;
+      pg.addEventListener('click', onClick);
+      pg.addEventListener('input', onInput);
+      pg.addEventListener('change', onChange);
+    });
     document.addEventListener('keydown', onKey);
     var sheetWrap = document.getElementById('daily-sheet-wrap');
     if (sheetWrap) sheetWrap.addEventListener('click', onClick);
     bindSwipe();
     document.addEventListener('visibilitychange', function () { if (!document.hidden && state.visible) loadDaily(false); });
-    if (document.body && document.body.dataset.tab === 'daily') onTabChange('daily');
+    var cur = document.body && document.body.dataset.tab;
+    if (cur === 'daily' || cur === 'factory') onTabChange(cur);
   }
 
   window.PSDaily = {

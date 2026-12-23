@@ -5,6 +5,7 @@
 
 /* ตัวแปรสี: ค่าเริ่มต้น = night (โหมดมืดเดิมของแอป) */
 #page-daily,
+#page-factory,
 #daily-sheet-wrap {
   --dl-bg: #0f172a;
   --dl-surface: #1e293b;
@@ -30,6 +31,7 @@
 
 /* ธีมกลางแจ้ง (สว่าง ทึบ คอนทราสต์สูง ≥ 4.5:1) */
 html[data-theme="outdoor"] #page-daily,
+html[data-theme="outdoor"] #page-factory,
 html[data-theme="outdoor"] #daily-sheet-wrap {
   --dl-bg: #f1f5f9;
   --dl-surface: #ffffff;
@@ -53,27 +55,27 @@ html[data-theme="outdoor"] #daily-sheet-wrap {
   --dl-shadow: 0 4px 14px rgba(15, 23, 42, 0.10);
 }
 
-#page-daily {
+#page-daily,
+#page-factory {
   background: var(--dl-bg);
   color: var(--dl-text);
   overflow-x: hidden;
 }
 
-#daily-root {
+#daily-root,
+#factory-root {
   max-width: 1200px;
   margin: 0 auto;
-  padding: max(8px, env(safe-area-inset-top)) 12px 28px;
+  padding: max(12px, env(safe-area-inset-top)) 12px 28px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   box-sizing: border-box;
 }
 
-/* 1) แถบรอบ (Sticky) */
+/* 1) แถบรอบ (เลื่อนตามหน้าจอ ไม่ลอยทับบน iPhone) */
 .dl-cycle-bar {
-  position: sticky;
-  top: 0;
-  z-index: 25;
+  position: relative;
   background: var(--dl-surface);
   border: 1.5px solid var(--dl-border);
   border-radius: 16px;
