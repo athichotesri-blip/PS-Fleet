@@ -936,6 +936,68 @@
       UNKNOWN_CUT_SNAPSHOTS: 3
     };
 
+    // ================= 0a. Reserve Vehicle Config & Data Version (กลางสำหรับทุกแท็บ) =================
+    window.PS_DATA_VERSION = '20261224-teamfee';
+    window.PS_RESERVE_TEAM = { T1: 'T63' };
+    window.PS_RESERVE_LABEL = { T1: 'รถสำรอง T63' };
+    window.getReserveFor = function(code) {
+      const c = String(code || '').trim().toUpperCase();
+      return (window.PS_RESERVE_TEAM && window.PS_RESERVE_TEAM[c]) || '';
+    };
+    window.getReserveLabel = function(code) {
+      const c = String(code || '').trim().toUpperCase();
+      return (window.PS_RESERVE_LABEL && window.PS_RESERVE_LABEL[c]) || '';
+    };
+
+    // ================= 0a2. Plot Fees Loader & Shared Plot Info Formatter =================
+    window._PLOT_FEES_MAP = {};
+    window._PLOT_FEES_META = { count: 0, loaded: false };
+    window.getPlotFee = function(code) {
+      const c = String(code == null ? '' : code).trim().replace(/\.0+$/, '');
+      if (!c || !window._PLOT_FEES_MAP) return null;
+      const val = window._PLOT_FEES_MAP[c];
+      return (val != null && String(val).trim() !== '') ? String(val).trim() : null;
+    };
+    function escHtmlPlot(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+    window.buildPlotInfoHtml = function(plot) {
+      if (!plot) return '';
+      const code = String(plot.code != null ? plot.code : (plot.c != null ? plot.c : '')).trim();
+      const name = String(plot.name != null ? plot.name : (plot.n != null ? plot.n : '')).trim();
+      const farmerRaw = String(plot.farmer != null ? plot.farmer : (plot.f != null ? plot.f : '')).trim();
+      const farmer = farmerRaw && farmerRaw !== '-' ? farmerRaw : 'ยังไม่ระบุชื่อชาวไร่';
+      const quotaRaw = String(plot.quota != null ? plot.quota : (plot.q != null ? plot.q : '')).trim();
+      const quota = quotaRaw && quotaRaw !== '-' ? quotaRaw : 'ยังไม่ระบุ';
+      const areaVal = plot.area != null ? plot.area : plot.a;
+      const areaNum = (areaVal !== '' && areaVal != null && !isNaN(parseFloat(areaVal))) ? parseFloat(areaVal) : null;
+      const areaText = areaNum != null ? `${areaNum} ไร่` : 'ยังไม่ระบุ';
+      const feeVal = window.getPlotFee(code);
+      const feeText = feeVal != null ? escHtmlPlot(feeVal) : 'ยังไม่ระบุ';
+      return `
+        <div class="space-y-1 text-[13px] leading-snug break-words">
+          <div class="text-[15px] font-extrabold text-emerald-400">รหัสแปลง: ${escHtmlPlot(code || '-')}</div>
+          ${name ? `<div class="text-[12.5px] text-slate-300">ชื่อแปลง: <b>${escHtmlPlot(name)}</b></div>` : ''}
+          <div class="text-slate-100">🌾 ชาวไร่: <b class="break-words">${escHtmlPlot(farmer)}</b></div>
+          <div class="text-slate-200">🏷️ โควตา: <b>${escHtmlPlot(quota)}</b></div>
+          <div class="text-slate-200">📐 จำนวนไร่: <b>${escHtmlPlot(areaText)}</b></div>
+          <div class="text-amber-300">💸 ค่าบรรทุก: <b>${feeText}</b></div>
+        </div>`;
+    };
+    async function loadPlotFees() {
+      try {
+        const res = await fetchWithTimeout('data/plot_fees.json?v=' + encodeURIComponent(window.PS_DATA_VERSION), { cache: 'no-store' }, 8000);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const fees = (data && typeof data === 'object' && data.fees && typeof data.fees === 'object') ? data.fees : {};
+        window._PLOT_FEES_MAP = fees;
+        window._PLOT_FEES_META = { count: Object.keys(fees).length, loaded: true, generatedAt: data.generatedAt || '' };
+      } catch (e) {
+        window._PLOT_FEES_MAP = {};
+        window._PLOT_FEES_META = { count: 0, loaded: false };
+      }
+    }
+
     // ================= 0b. Theme Switcher (Outdoor default + Night fallback) =================
     const THEME_STORAGE_KEY = 'ps_theme_v1';
     function getTheme() {
@@ -1106,7 +1168,7 @@
       plansAllLoadError = false;
       plansAllPromise = new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = 'data/plans_all.js';
+        s.src = 'data/plans_all.js?v=' + encodeURIComponent(window.PS_DATA_VERSION || '20261224-teamfee');
         s.async = true;
         s.onload = () => {
           plansAllLoading = false;
@@ -1394,18 +1456,36 @@
         target.cCnt += gs.cCnt; target.cArea += gs.cArea;
         target.tons += tons;
       };
+      const teamByGroup = {};
       rows.forEach(r => {
         const grp = (r.group || r['รหัสกลุ่ม'] || '').toString().trim().toUpperCase();
         const sup = (r.supervisor || r['หัวหน้าหน่วย'] || 'ไม่ระบุ').toString().trim();
         const mgr = (r.manager || r['รองผู้จัดการ'] || 'ไม่ระบุ').toString().trim();
         if (!grp) return;
+        teamByGroup[grp] = { mgr, sup };
         const gs = groupStats[grp] || { cnt: 0, area: 0, mCnt: 0, mArea: 0, cCnt: 0, cArea: 0 };
         const tons = getVehicleTons(grp);
         if (!byManager[mgr]) byManager[mgr] = { cnt: 0, area: 0, mCnt: 0, mArea: 0, cCnt: 0, cArea: 0, tons: 0, sups: {} };
         addStats(byManager[mgr], gs, tons);
-        if (!byManager[mgr].sups[sup]) byManager[mgr].sups[sup] = { cnt: 0, area: 0, mCnt: 0, mArea: 0, cCnt: 0, cArea: 0, tons: 0, groups: [] };
+        if (!byManager[mgr].sups[sup]) byManager[mgr].sups[sup] = { cnt: 0, area: 0, mCnt: 0, mArea: 0, cCnt: 0, cArea: 0, tons: 0, groups: [], reserves: [] };
         addStats(byManager[mgr].sups[sup], gs, tons);
         byManager[mgr].sups[sup].groups.push(grp);
+      });
+      // เพิ่มยอดตันของรถสำรอง (เช่น T1 -> ทีม T63) โดยไม่เพิ่มจำนวนแปลง/พื้นที่แผน
+      Object.entries(window.PS_RESERVE_TEAM || {}).forEach(([resCode, targetCode]) => {
+        const rc = String(resCode || '').trim().toUpperCase();
+        const tc = String(targetCode || '').trim().toUpperCase();
+        if (!rc || !tc || teamByGroup[rc]) return;
+        const tTeam = teamByGroup[tc];
+        if (!tTeam) return;
+        const rTons = getVehicleTons(rc);
+        if (byManager[tTeam.mgr]) {
+          byManager[tTeam.mgr].tons += rTons;
+          if (byManager[tTeam.mgr].sups[tTeam.sup]) {
+            byManager[tTeam.mgr].sups[tTeam.sup].tons += rTons;
+            byManager[tTeam.mgr].sups[tTeam.sup].reserves.push(window.getReserveLabel(rc) ? `รวม ${rc} ${window.getReserveLabel(rc)}` : `รวม ${rc}`);
+          }
+        }
       });
       const fmt = n => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
       box.innerHTML = Object.entries(byManager).map(([mgr, mData]) => {
@@ -1415,11 +1495,15 @@
           const sRemCnt = sData.cnt - sData.mCnt - sData.cCnt;
           const sRemArea = Math.max(0, sData.area - sData.mArea - sData.cArea);
           const sDonePct = sData.area > 0 ? Math.min(100, ((sData.mArea + sData.cArea) / sData.area) * 100) : 0;
+          const resNote = (sData.reserves && sData.reserves.length)
+            ? `<div class="text-[11px] text-amber-300 font-bold">🚜 ${sData.reserves.join(' · ')} (นับเฉพาะยอดตัน)</div>`
+            : '';
           return `<div class="bg-slate-900/85 border border-slate-700/70 p-2.5 rounded-xl mt-2 space-y-2">
             <div class="flex flex-wrap justify-between items-baseline gap-x-2 gap-y-0.5 font-bold text-slate-100">
               <span>👤 ${sup} <span class="text-[11px] text-slate-400 whitespace-nowrap">(${sData.groups.length} คัน)</span></span>
               <span class="text-[12px] text-cyan-300 whitespace-nowrap">${sData.cnt} แปลง (${fmt(sData.area)} ไร่) · ${sDonePct.toFixed(1)}%</span>
             </div>
+            ${resNote}
             <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
               <div class="h-full bg-gradient-to-r from-blue-500 to-emerald-400" style="width:${sDonePct}%"></div>
             </div>
@@ -1577,11 +1661,8 @@
           : `<div class="text-amber-300 font-semibold">⏳ คงเหลือ (รอตัด)</div>`;
 
         layer.bindPopup(`
-          <div class="text-xs space-y-1.5 min-w-[190px]">
-            <div class="font-bold text-emerald-400">แปลง ${p.c} (${p.g || '-'})</div>
-            <div>ชื่อแปลง: <b>${p.n || '-'}</b></div>
-            <div>พื้นที่: <b>${p.a || 0}</b> ไร่ | โควตา: ${p.q || '-'}</div>
-            <div>ชาวไร่: ${p.f || '-'}</div>
+          <div class="text-xs space-y-1.5 min-w-[210px] max-w-[270px]">
+            ${window.buildPlotInfoHtml(p)}
             ${statusHtml}
             ${!done ? `<div id="plot-risk-${p.c}" class="text-[11px] text-slate-300 bg-slate-800/80 px-2 py-1 rounded">⏳ กำลังเช็กความเสี่ยงติดหล่ม...</div>` : ''}
             <a href="https://www.google.com/maps/dir/?api=1&destination=${cLat},${cLng}" target="_blank"
@@ -2372,16 +2453,14 @@
           : `<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold">⏳ รอตัด</span>`;
         return `
           <div class="${cardCls} border rounded-xl p-3 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="font-bold text-emerald-400 text-xs">แปลง ${p.c} : ${p.n || '-'}</div>
-              ${badge}
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">${window.buildPlotInfoHtml(p)}</div>
+              <div class="shrink-0">${badge}</div>
             </div>
-            <div class="text-[11px] text-slate-300 flex items-center justify-between">
-              <span>พื้นที่: <b>${p.a || 0}</b> ไร่ | โควตา: ${p.q || '-'}</span>
+            <div class="pt-1 flex justify-end">
               <a href="https://www.google.com/maps/dir/?api=1&destination=${cLat},${cLng}" target="_blank"
-                 class="text-cyan-400 font-bold underline">🧭 นำทาง</a>
+                 class="text-cyan-400 font-bold underline text-[12px]">🧭 นำทาง</a>
             </div>
-            <div class="text-[11px] text-slate-400">ชาวไร่: ${p.f || '-'}</div>
           </div>
         `;
       }).join('');
@@ -2723,23 +2802,17 @@
       if (v.skipPlot) {
         plotLine = `<div class="text-slate-300 font-semibold">ℹ️ ไม่ได้ตรวจสอบแปลง (ไม่มีข้อมูลแผน/โซนในระบบ)</div>`;
       } else if (v.plot && !v.plot.isOut) {
-        plotLine = `<div class="text-cyan-300">📍 ในแผน: <b>แปลง ${v.plot.code}</b> (${v.plot.area} ไร่)</div>`;
+        plotLine = `
+          <div class="text-cyan-300 font-bold">📍 อยู่ในแผน</div>
+          <div class="bg-slate-800/75 border border-slate-700 rounded-xl p-2">${window.buildPlotInfoHtml(v.plot)}</div>`;
       } else if (v.plot && v.plot.isOut) {
-        const offNote = !isEngineOn(v) ? `<div class="text-[13px] text-slate-300">⚪ ดับเครื่อง (ไม่แจ้งเตือน)</div>` : '';
+        const offNote = !isEngineOn(v) ? `<div class="text-[12.5px] text-slate-300">⚪ ดับเครื่อง (ไม่แจ้งเตือน)</div>` : '';
         plotLine = `
           <div class="text-rose-400 font-bold">🚨 อยู่นอกแผน (มีในระบบ)</div>
-          <div class="text-[13px] text-rose-200">แปลง <b>${v.plot.code}</b> · ${v.plot.name || '-'} · กลุ่ม <b>${v.plot.group || '-'}</b> · ${v.plot.area || 0} ไร่</div>
-          <div class="text-[13px] text-slate-300">โควตา: <b>${v.plot.quota || '-'}</b> | ชาวไร่: <b>${v.plot.farmer || '-'}</b></div>
+          <div class="bg-slate-800/75 border border-rose-500/40 rounded-xl p-2">${window.buildPlotInfoHtml(v.plot)}</div>
           ${offNote}`;
       } else if (hasAll && !v.plot) {
-        const stayNote = !isCuttingOutUnknown(v)
-          ? `<div class="text-[13px] text-slate-300">⚪ ยังไม่เข้าเงื่อนไขกำลังตัด (ยังไม่แจ้งเตือน)</div>`
-          : `<div class="text-[13px] text-amber-300 font-bold">⚠️ เข้าเงื่อนไขกำลังตัดนอกแผน (${v.unknownStayCount || 0} รอบต่อเนื่อง)</div>`;
-        plotLine = `
-          <div class="text-amber-300 font-bold">⚠️ อยู่นอกแผน (ไม่มีในระบบ)</div>
-          <div class="text-[13px] text-slate-200">ไม่พบในแปลงใดที่ระบบรู้จัก</div>
-          <div class="text-[13px] text-slate-300">พิกัด: ${Number(v.lat).toFixed(6)}, ${Number(v.lng).toFixed(6)}</div>
-          ${stayNote}`;
+        plotLine = `<div class="text-slate-300 text-[13px]">พิกัด: ${Number(v.lat).toFixed(6)}, ${Number(v.lng).toFixed(6)}</div>`;
       } else {
         plotLine = `<div class="text-slate-300">⏳ กำลังตรวจสอบข้อมูลแปลงทั้งหมด...</div>`;
       }
@@ -3669,6 +3742,7 @@
     }
 
     syncThemeButtons();
+    loadPlotFees();
     populateDropdown();
     updateDashboard();
     renderVehicleListTab();

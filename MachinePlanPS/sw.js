@@ -1,4 +1,4 @@
-var CACHE_NAME = 'ps-harvester-pwa-v14';
+var CACHE_NAME = 'ps-harvester-pwa-v15';
 
 // Critical files: if any of these fail, reject install so existing cache remains intact
 var CRITICAL_ASSETS = [
@@ -33,7 +33,8 @@ var OPTIONAL_ASSETS = [
   './data/plans_target.js',
   './data/plans_group_summary.js',
   './data/tons_by_cutter.json',
-  './data/cutter_id_map.json'
+  './data/cutter_id_map.json',
+  './data/plot_fees.json'
 ];
 
 function cacheSingle(cache, assetUrl) {
@@ -56,7 +57,7 @@ self.addEventListener('install', function (event) {
         return Promise.all(
           OPTIONAL_ASSETS.map(function (assetUrl) {
             return cacheSingle(cache, assetUrl).catch(function (err) {
-              console.warn('[SW v14] Optional asset skipped:', assetUrl, err && err.message ? err.message : err);
+              console.warn('[SW v15] Optional asset skipped:', assetUrl, err && err.message ? err.message : err);
             });
           })
         );
@@ -108,9 +109,27 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  // Stale-While-Revalidate for local assets & data (including plans_all.js when requested)
-  var hasBust = url.searchParams && url.searchParams.has('_t');
+  // Network-First for data/ files (plans_all.js, plans_target.js, plot_fees.json, etc.) so stale caches never hide farmer names/fees
+  var hasBust = url.searchParams && (url.searchParams.has('_t') || url.searchParams.has('v'));
   var cacheKey = hasBust ? (url.origin + url.pathname) : event.request;
+  if (url.pathname.indexOf('/data/') !== -1) {
+    event.respondWith(
+      fetch(event.request).then(function (resp) {
+        if (resp && resp.ok) {
+          var clone = resp.clone();
+          caches.open(CACHE_NAME).then(function (cache) {
+            cache.put(cacheKey, clone);
+          });
+        }
+        return resp;
+      }).catch(function () {
+        return caches.match(cacheKey, { ignoreSearch: true });
+      })
+    );
+    return;
+  }
+
+  // Stale-While-Revalidate for local static assets
   event.respondWith(
     caches.match(cacheKey, { ignoreSearch: hasBust }).then(function (cached) {
       var networkFetch = fetch(event.request).then(function (resp) {
