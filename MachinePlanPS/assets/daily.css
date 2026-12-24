@@ -625,3 +625,124 @@ html[data-theme="outdoor"] #daily-sheet-wrap {
 .dl-qtons { margin-left: auto; font-weight: 800; color: var(--dl-green); }
 .dl-qrow-m { font-size: 12px; font-weight: 700; color: var(--dl-text-2); }
 .dl-qrow-t { font-size: 11.5px; color: var(--dl-muted); font-variant-numeric: tabular-nums; }
+
+/* Team Grouping (Manager -> Supervisor -> Harvester Cards / Factory Groups) */
+.dl-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dl-collapse-btns {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.dl-team-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dl-mgr-group {
+  border: 1.5px solid var(--dl-border-strong);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--dl-surface);
+}
+
+.dl-mgr-head {
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 12px;
+  background: var(--dl-accent-bg);
+  border: 0;
+  border-left: 5px solid var(--dl-accent);
+  color: var(--dl-text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+.dl-mgr-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.dl-mgr-title { font-size: 15.5px; font-weight: 800; color: var(--dl-text); line-height: 1.25; }
+.dl-mgr-meta { font-size: 12.5px; font-weight: 700; color: var(--dl-text-2); line-height: 1.35; }
+.dl-mgr-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--dl-bg);
+}
+
+.dl-sup-group {
+  border: 1.5px solid var(--dl-border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--dl-surface);
+}
+
+.dl-sup-head {
+  width: 100%;
+  min-height: 52px;
+  padding: 9px 10px;
+  background: var(--dl-surface-2);
+  border: 0;
+  border-left: 4px solid var(--dl-amber);
+  color: var(--dl-text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+.dl-sup-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.dl-sup-title { font-size: 14.5px; font-weight: 800; color: var(--dl-text); line-height: 1.25; }
+.dl-sup-meta { font-size: 12px; font-weight: 700; color: var(--dl-text-2); line-height: 1.35; }
+
+.dl-sup-group > .dl-grid,
+.dl-fac-groups-list {
+  padding: 8px;
+}
+.dl-fac-groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dl-chev-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--dl-text-2);
+  flex-shrink: 0;
+}
+
+.dl-card-reserve {
+  border-color: var(--dl-amber);
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.25);
+}
+.dl-res-row { margin-top: 1px; }
+.dl-res-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--dl-amber-bg);
+  color: var(--dl-amber);
+  border: 1px solid var(--dl-amber);
+  line-height: 1.4;
+}
+

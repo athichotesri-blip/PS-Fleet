@@ -37,6 +37,7 @@
     facChip: 'open',
     facSearch: '',
     facOpen: {},
+    teamCollapsed: {},
     timer: null,
     visible: false,
     activeTab: 'daily',
@@ -219,8 +220,19 @@
     return ka[1] - kb[1];
   }
 
+  function getReserveMap() {
+    return (window.PS_RESERVE_TEAM && typeof window.PS_RESERVE_TEAM === 'object') ? window.PS_RESERVE_TEAM : { T1: 'T63' };
+  }
+  function getReserveLabelText(code) {
+    if (typeof window.getReserveLabel === 'function') return window.getReserveLabel(code);
+    var m = (window.PS_RESERVE_LABEL && typeof window.PS_RESERVE_LABEL === 'object') ? window.PS_RESERVE_LABEL : { T1: 'รถสำรอง T63' };
+    return m[String(code || '').trim().toUpperCase()] || '';
+  }
+  function compareThai(a, b) {
+    return String(a || '').localeCompare(String(b || ''), 'th');
+  }
   function newGroup(code, kind) {
-    return { code: code, kind: kind, cids: {}, cnames: {}, rows: [], tons: 0, outCnt: 0, queueCnt: 0, inCnt: 0, plates: {}, factoryPlates: 0, outPlates: 0, cyclePlates: 0, rank: 0 };
+    return { code: code, kind: kind, reserveFor: '', reserveLabel: '', noPlan: false, cids: {}, cnames: {}, rows: [], tons: 0, outCnt: 0, queueCnt: 0, inCnt: 0, plates: {}, factoryPlates: 0, outPlates: 0, cyclePlates: 0, rank: 0 };
   }
 
   function buildDailySummary(dateStr, eventsArg) {
@@ -230,9 +242,20 @@
     var planGroups = getPlanGroups();
     var planSet = {};
     planGroups.forEach(function (g) { planSet[g] = 1; });
+    var reserveMap = getReserveMap();
     var team = getTeamMap();
     var groups = {};
     planGroups.forEach(function (g) { groups[g] = newGroup(g, 'plan'); });
+    Object.keys(reserveMap).forEach(function (rc) {
+      var resCode = String(rc || '').trim().toUpperCase();
+      var targetCode = String(reserveMap[rc] || '').trim().toUpperCase();
+      if (!resCode || groups[resCode]) return;
+      var rg = newGroup(resCode, 'reserve');
+      rg.reserveFor = targetCode;
+      rg.reserveLabel = getReserveLabelText(resCode) || (targetCode ? ('รถสำรอง ' + targetCode) : 'รถสำรอง');
+      rg.noPlan = true;
+      groups[resCode] = rg;
+    });
     var extra = {};
     var unknown = newGroup('⚠️ ไม่ระบุรถตัด', 'unknown');
     var hourly = [];
@@ -271,7 +294,7 @@
         hourly[hi].out++; hourly[hi].tons += e.net;
       }
       var g;
-      if (e.code && planSet[e.code]) g = groups[e.code];
+      if (e.code && groups[e.code]) g = groups[e.code];
       else if (e.code) { g = extra[e.code] || (extra[e.code] = newGroup(e.code, 'extra')); }
       else g = unknown;
       row.g = g;
@@ -314,7 +337,7 @@
 
     var planList = Object.keys(groups).map(function (k) {
       var g = groups[k];
-      var t = team[k] || {};
+      var t = team[k] || (g.reserveFor ? team[g.reserveFor] : null) || {};
       g.manager = t.manager || '';
       g.supervisor = t.supervisor || '';
       return g;
@@ -326,6 +349,7 @@
       bounds: b,
       totals: totals,
       plates: plateTotals,
+      latestPlates: latest,
       groups: planList,
       groupMap: groups,
       extra: Object.keys(extra).map(function (k) { return extra[k]; }).sort(function (a, c) { return compareCode(a.code, c.code); }),
@@ -522,10 +546,11 @@
       var html = barHtml;
 
       // KPI 2×2
+      var resLabelList = Object.keys(getReserveMap()).map(function (k) { return k + ' ' + getReserveLabelText(k); }).join(', ');
       html += '<section class="dl-kpis" aria-label="ตัวชี้วัดหลักของรอบ">' +
         '<div class="dl-kpi dl-kpi-tons"><div class="dl-kpi-h">⚖️ ตันสุทธิในรอบ</div><div class="dl-kpi-v" id="daily-kpi-tons">' + fmtTons(s.totals.tons) + '</div><div class="dl-kpi-u">ตัน</div>' + deltaHtml(s.totals.tons, prev.totals.tons, 'ตัน', true) + '</div>' +
         '<div class="dl-kpi dl-kpi-out"><div class="dl-kpi-h">🚛 ตู้ชั่งออกในรอบ</div><div class="dl-kpi-v" id="daily-kpi-out">' + fmtInt(s.totals.outCnt) + '</div><div class="dl-kpi-u">ตู้ (เที่ยว)</div>' + deltaHtml(s.totals.outCnt, prev.totals.outCnt, 'ตู้', false) + '</div>' +
-        '<div class="dl-kpi dl-kpi-cut"><div class="dl-kpi-h">🚜 รถตัดที่มีผลงาน</div><div class="dl-kpi-v" id="daily-kpi-active">' + s.activeCutters + '<small> / ' + s.groups.length + '</small></div><div class="dl-kpi-u">คัน</div>' + deltaHtml(s.activeCutters, prev.activeCutters, 'คัน', false) + '</div>' +
+        '<div class="dl-kpi dl-kpi-cut"><div class="dl-kpi-h">🚜 รถตัดที่มีผลงาน</div><div class="dl-kpi-v" id="daily-kpi-active">' + s.activeCutters + '<small> / ' + s.groups.length + '</small></div><div class="dl-kpi-u">คัน' + (resLabelList ? ' · รวม ' + esc(resLabelList) : '') + '</div>' + deltaHtml(s.activeCutters, prev.activeCutters, 'คัน', false) + '</div>' +
         '<div class="dl-kpi dl-kpi-fac" data-act="goto-factory" role="button" tabindex="0"><div class="dl-kpi-h">🏭 รถบรรทุกในโรงงาน</div><div class="dl-kpi-v" id="daily-kpi-factory">' + fmtInt(s.plates.wait + s.plates.inRoom) + '</div><div class="dl-kpi-u">คัน (แตะเพื่อดูรายละเอียด)</div><div class="dl-kpi-sub">แจ้งคิวในรอบ <b id="daily-kpi-plates">' + fmtInt(s.plates.cycle) + '</b> คัน</div></div>' +
         '</section>';
 
@@ -539,6 +564,7 @@
         top.forEach(function (g, i) {
           html += '<button type="button" class="dl-pod dl-pod-' + (i + 1) + '" data-act="open" data-code="' + esc(g.code) + '">' +
             '<span class="dl-pod-medal">' + medals[i] + '</span><span class="dl-pod-code">' + esc(g.code) + '</span>' +
+            (g.reserveLabel ? '<span class="dl-res-badge">' + esc(g.reserveLabel) + '</span>' : '') +
             '<span class="dl-pod-tons">' + fmtTons(g.tons) + ' <small>ตัน</small></span><span class="dl-pod-trips">' + g.outCnt + ' เที่ยว</span></button>';
         });
         html += '</div>';
@@ -557,44 +583,120 @@
       });
       html += '</div></section>';
 
-      // กริดรถตัด 80 คัน
+      // กริดรถตัด 81 คัน (จัดกลุ่มตาม ⭐ รองผู้จัดการ → 👤 หัวหน้าหน่วย → การ์ดรถตัด)
       var mgrs = {}, sups = {};
       s.groups.forEach(function (g) { if (g.manager) mgrs[g.manager] = 1; if (g.supervisor && (!state.mgr || g.manager === state.mgr)) sups[g.supervisor] = 1; });
       var list = filteredGroups(s);
-      html += '<section class="dl-section" id="daily-grid-section"><div class="dl-h-row"><h3 class="dl-h">🚜 รถตัดทั้ง ' + s.groups.length + ' คัน</h3><span class="dl-count" id="daily-grid-count">แสดง ' + list.length + ' คัน</span></div>' +
+      var forceExpandDaily = !!(state.search.trim() || state.mgr || state.sup || state.filter !== 'all');
+      html += '<section class="dl-section" id="daily-grid-section"><div class="dl-h-row"><h3 class="dl-h">🚜 รถตัดทั้ง ' + s.groups.length + ' คัน (แยกสายงาน)</h3><span class="dl-count" id="daily-grid-count">แสดง ' + list.length + ' คัน</span></div>' +
         '<div class="dl-tools">' +
-        '<input type="search" id="daily-search" class="dl-input" placeholder="🔍 ค้นหาเบอร์รถ / ชื่อ" value="' + esc(state.search) + '" aria-label="ค้นหารถตัด">' +
+        '<input type="search" id="daily-search" class="dl-input" placeholder="🔍 ค้นหาเบอร์รถ / ชื่อหัวหน้า / รองผู้จัดการ" value="' + esc(state.search) + '" aria-label="ค้นหารถตัด">' +
         '<div class="dl-selects"><select id="daily-mgr" class="dl-input" aria-label="กรองตามรองผู้จัดการ"><option value="">⭐ รองผู้จัดการ: ทั้งหมด</option>' +
-        Object.keys(mgrs).sort().map(function (m) { return '<option value="' + esc(m) + '"' + (state.mgr === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>' +
+        Object.keys(mgrs).sort(compareThai).map(function (m) { return '<option value="' + esc(m) + '"' + (state.mgr === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>' +
         '<select id="daily-sup" class="dl-input" aria-label="กรองตามหัวหน้าหน่วย"><option value="">👤 หัวหน้าหน่วย: ทั้งหมด</option>' +
-        Object.keys(sups).sort().map(function (m) { return '<option value="' + esc(m) + '"' + (state.sup === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select></div>' +
+        Object.keys(sups).sort(compareThai).map(function (m) { return '<option value="' + esc(m) + '"' + (state.sup === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select></div>' +
         '<div class="dl-chips" role="group" aria-label="เรียงลำดับ">' + chip('sort', 'tons', 'ตันมากสุด', state.sort) + chip('sort', 'code', 'เบอร์รถ', state.sort) + chip('sort', 'trips', 'เที่ยวมากสุด', state.sort) + chip('sort', 'idle', 'ยังไม่ออกงาน', state.sort) + '</div>' +
-        '<div class="dl-chips" role="group" aria-label="ตัวกรอง">' + chip('filter', 'all', 'ทั้งหมด', state.filter) + chip('filter', 'active', 'มีผลงาน', state.filter) + chip('filter', 'idle', 'ยังไม่มีผลงาน', state.filter) + '</div>' +
+        '<div class="dl-chips-row"><div class="dl-chips" role="group" aria-label="ตัวกรอง">' + chip('filter', 'all', 'ทั้งหมด', state.filter) + chip('filter', 'active', 'มีผลงาน', state.filter) + chip('filter', 'idle', 'ยังไม่มีผลงาน', state.filter) + '</div>' +
+        '<div class="dl-collapse-btns"><button type="button" class="dl-btn dl-btn-sm" data-act="daily-collapse-all">ยุบทั้งหมด</button><button type="button" class="dl-btn dl-btn-sm" data-act="daily-expand-all">ขยายทั้งหมด</button></div></div>' +
         '</div>';
-      if (!list.length) html += '<div class="dl-empty">ไม่พบรถตัดตามเงื่อนไขที่เลือก</div>';
-      html += '<div class="dl-grid" id="daily-grid">';
-      list.forEach(function (g) {
-        var pct = s.maxTons > 0 ? Math.max(0, Math.min(100, g.tons / s.maxTons * 100)) : 0;
-        var pg = prev.groupMap[g.code];
-        var badge = '';
-        if (g.outCnt > 0 && pg && pg.outCnt === 0) badge = '<span class="dl-new">NEW</span>';
-        else if (pg && g.tons > pg.tons + 0.005 && g.outCnt > 0) badge = '<span class="dl-up-badge">▲</span>';
-        html += '<article class="dl-card' + (g.outCnt ? '' : ' dl-card-idle') + '" data-code="' + esc(g.code) + '">' +
-          '<button type="button" class="dl-card-main" data-act="open" data-code="' + esc(g.code) + '" aria-label="ดูรายละเอียดรถตัด ' + esc(g.code) + '">' +
-          '<div class="dl-card-top"><span class="dl-rank">' + (g.rank ? '#' + g.rank : '—') + '</span><span class="dl-code">' + esc(g.code) + '</span>' + badge + '</div>' +
-          '<div class="dl-card-team">' + esc(g.supervisor || g.manager || 'ไม่ระบุโซน') + '</div>' +
-          (g.outCnt ? '<div class="dl-card-tons">' + fmtTons(g.tons) + ' <small>ตัน</small></div><div class="dl-card-trips">เที่ยว ' + g.outCnt + ' ตู้</div>'
-            : '<div class="dl-card-tons dl-muted">0.00 <small>ตัน</small></div><div class="dl-card-trips dl-muted">— ยังไม่ออกงาน</div>') +
-          '<div class="dl-bar"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
-          '</button>' +
-          '<button type="button" class="dl-card-foot" data-act="open-trucks" data-code="' + esc(g.code) + '">' + truckLineHtml(g) + '</button>' +
-          '</article>';
-      });
-      html += '</div>';
+
+      if (!list.length) {
+        html += '<div class="dl-empty">ไม่พบรถตัดตามเงื่อนไขที่เลือก</div>';
+      } else {
+        var tree = {};
+        list.forEach(function (g) {
+          var mName = g.manager || 'ไม่ระบุสายรองผู้จัดการ';
+          var sName = g.supervisor || 'ไม่ระบุหัวหน้าหน่วย';
+          var mObj = tree[mName] || (tree[mName] = { name: mName, tons: 0, outCnt: 0, active: 0, total: 0, sups: {} });
+          var sObj = mObj.sups[sName] || (mObj.sups[sName] = { name: sName, tons: 0, outCnt: 0, active: 0, total: 0, items: [] });
+          mObj.tons += g.tons; mObj.outCnt += g.outCnt; mObj.total++; if (g.outCnt > 0) mObj.active++;
+          sObj.tons += g.tons; sObj.outCnt += g.outCnt; sObj.total++; if (g.outCnt > 0) sObj.active++;
+          sObj.items.push(g);
+        });
+        var mgrList = Object.keys(tree).map(function (k) { return tree[k]; }).sort(function (a, c) {
+          return (c.tons - a.tons) || compareThai(a.name, c.name);
+        });
+        html += '<div class="dl-team-wrap" id="daily-grid">';
+        mgrList.forEach(function (mObj) {
+          var mKey = 'dmgr:' + mObj.name;
+          var mOpen = forceExpandDaily ? true : !state.teamCollapsed[mKey];
+          html += '<div class="dl-mgr-group" data-mgr="' + esc(mObj.name) + '">' +
+            '<button type="button" class="dl-mgr-head" data-act="team-toggle" data-val="' + esc(mKey) + '" aria-expanded="' + mOpen + '">' +
+            '<div class="dl-mgr-info"><div class="dl-mgr-title">⭐ ' + esc(mObj.name) + '</div>' +
+            '<div class="dl-mgr-meta">' + mObj.total + ' คัน · ⚖️ <b>' + fmtTons(mObj.tons) + '</b> ตัน · 🚛 <b>' + fmtInt(mObj.outCnt) + '</b> ตู้ · ✅ ' + mObj.active + ' คันมีผลงาน</div></div>' +
+            '<span class="dl-chev-btn" aria-hidden="true">' + (mOpen ? '▾' : '▸') + '</span></button>';
+          if (mOpen) {
+            var supList = Object.keys(mObj.sups).map(function (k) { return mObj.sups[k]; }).sort(function (a, c) {
+              return (c.tons - a.tons) || compareThai(a.name, c.name);
+            });
+            html += '<div class="dl-mgr-body">';
+            supList.forEach(function (sObj) {
+              var sKey = 'dsup:' + mObj.name + '|' + sObj.name;
+              var sOpen = forceExpandDaily ? true : !state.teamCollapsed[sKey];
+              // วางรถสำรอง (เช่น T1) ติดหลังรถหลักเป้าหมาย (T63) เสมอตาม AC-02
+              var ordered = [];
+              var reservesByTarget = {};
+              var attachedRes = {};
+              sObj.items.forEach(function (it) {
+                if (it.kind === 'reserve' && it.reserveFor) {
+                  (reservesByTarget[it.reserveFor] = reservesByTarget[it.reserveFor] || []).push(it);
+                }
+              });
+              sObj.items.forEach(function (it) {
+                if (it.kind === 'reserve' && it.reserveFor && sObj.items.some(function (x) { return x.code === it.reserveFor; })) {
+                  return;
+                }
+                ordered.push(it);
+                if (reservesByTarget[it.code]) {
+                  reservesByTarget[it.code].forEach(function (rItem) {
+                    ordered.push(rItem);
+                    attachedRes[rItem.code] = 1;
+                  });
+                }
+              });
+              sObj.items.forEach(function (it) {
+                if (it.kind === 'reserve' && !attachedRes[it.code] && ordered.indexOf(it) === -1) ordered.push(it);
+              });
+
+              html += '<div class="dl-sup-group" data-sup="' + esc(sObj.name) + '">' +
+                '<button type="button" class="dl-sup-head" data-act="team-toggle" data-val="' + esc(sKey) + '" aria-expanded="' + sOpen + '">' +
+                '<div class="dl-sup-info"><div class="dl-sup-title">👤 ' + esc(sObj.name) + '</div>' +
+                '<div class="dl-sup-meta">' + sObj.total + ' คัน · ⚖️ <b>' + fmtTons(sObj.tons) + '</b> ตัน · 🚛 <b>' + fmtInt(sObj.outCnt) + '</b> ตู้ · ✅ ' + sObj.active + ' คันมีผลงาน</div></div>' +
+                '<span class="dl-chev-btn" aria-hidden="true">' + (sOpen ? '▾' : '▸') + '</span></button>';
+              if (sOpen) {
+                html += '<div class="dl-grid">';
+                ordered.forEach(function (g) {
+                  var pct = s.maxTons > 0 ? Math.max(0, Math.min(100, g.tons / s.maxTons * 100)) : 0;
+                  var pg = prev.groupMap[g.code];
+                  var badge = '';
+                  if (g.outCnt > 0 && pg && pg.outCnt === 0) badge = '<span class="dl-new">NEW</span>';
+                  else if (pg && g.tons > pg.tons + 0.005 && g.outCnt > 0) badge = '<span class="dl-up-badge">▲</span>';
+                  html += '<article class="dl-card' + (g.outCnt ? '' : ' dl-card-idle') + (g.kind === 'reserve' ? ' dl-card-reserve' : '') + '" data-code="' + esc(g.code) + '">' +
+                    '<button type="button" class="dl-card-main" data-act="open" data-code="' + esc(g.code) + '" aria-label="ดูรายละเอียดรถตัด ' + esc(g.code) + '">' +
+                    '<div class="dl-card-top"><span class="dl-rank">' + (g.rank ? '#' + g.rank : '—') + '</span><span class="dl-code">' + esc(g.code) + '</span>' + badge + '</div>' +
+                    (g.reserveLabel ? '<div class="dl-res-row"><span class="dl-res-badge">🚜 ' + esc(g.reserveLabel) + '</span></div>' : '') +
+                    '<div class="dl-card-team">' + esc(g.supervisor || g.manager || 'ไม่ระบุโซน') + '</div>' +
+                    (g.outCnt ? '<div class="dl-card-tons">' + fmtTons(g.tons) + ' <small>ตัน</small></div><div class="dl-card-trips">เที่ยว ' + g.outCnt + ' ตู้</div>'
+                      : '<div class="dl-card-tons dl-muted">0.00 <small>ตัน</small></div><div class="dl-card-trips dl-muted">— ยังไม่ออกงาน</div>') +
+                    '<div class="dl-bar"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
+                    '</button>' +
+                    '<button type="button" class="dl-card-foot" data-act="open-trucks" data-code="' + esc(g.code) + '">' + truckLineHtml(g) + '</button>' +
+                    '</article>';
+                });
+                html += '</div>';
+              }
+              html += '</div>';
+            });
+            html += '</div>';
+          }
+          html += '</div>';
+        });
+        html += '</div>';
+      }
       if (s.extra.length || s.unknown.rows.length) {
         html += '<div class="dl-extra">';
         s.extra.forEach(function (g) {
-          html += '<button type="button" class="dl-extra-item" data-act="open" data-code="' + esc(g.code) + '">ℹ️ ' + esc(g.code) + ' (นอกกลุ่ม 80 คัน): ' + g.rows.length + ' แถว · ' + fmtTons(g.tons) + ' ตัน</button>';
+          html += '<button type="button" class="dl-extra-item" data-act="open" data-code="' + esc(g.code) + '">ℹ️ ' + esc(g.code) + ' (นอกกลุ่มหลัก): ' + g.rows.length + ' แถว · ' + fmtTons(g.tons) + ' ตัน</button>';
         });
         if (s.unknown.rows.length) {
           html += '<button type="button" class="dl-extra-item dl-warn" data-act="open" data-code="__unknown">⚠️ ไม่ระบุรถตัด (' + s.unknown.rows.length + ' แถว, ' + fmtTons(s.unknown.tons) + ' ตัน)</button>';
@@ -639,6 +741,7 @@
   function renderFactory(s, ongoing, future) {
     var q = state.facSearch.trim().toUpperCase();
     var done = !ongoing && !future;
+    var forceExpandFac = !!(q || state.facChip !== 'open');
     var html = '<section class="dl-section" id="daily-factory"><h3 class="dl-h">🏭 รถบรรทุกที่โรงงาน (ในรอบนี้)</h3>' +
       (done && (s.plates.wait + s.plates.inRoom) ? '<div class="dl-amber">⚠️ รอบนี้จบแล้ว: ตัวเลขรอชั่ง/ห้องชั่ง = <b>ค้างไม่ปิดยอดในรอบนั้น</b> ไม่ใช่รถที่อยู่จริงตอนนี้</div>' : '') +
       '<div class="dl-fac-stats">' +
@@ -646,44 +749,154 @@
       '<div class="dl-fac-stat dl-st-in"><b id="daily-fac-in">' + s.plates.inRoom + '</b><span>อยู่ในห้องชั่ง</span></div>' +
       '<div class="dl-fac-stat dl-st-out"><b id="daily-fac-out">' + s.plates.out + '</b><span>ชั่งออกแล้วในรอบ</span></div>' +
       '</div><div class="dl-fac-total">' + (ongoing ? 'ในโรงงานตอนนี้ (ตามคิว)' : 'ยังไม่ปิดขั้นตอน') + ' <b>' + (s.plates.wait + s.plates.inRoom) + '</b> คัน · แจ้งคิวในรอบ ' + s.plates.cycle + ' คัน (นับทะเบียนไม่ซ้ำ)</div>' +
-      '<div class="dl-tools"><input type="search" id="daily-fac-search" class="dl-input" placeholder="🔍 ทะเบียน / รหัสรถตัด" value="' + esc(state.facSearch) + '" aria-label="ค้นหาทะเบียนหรือรหัสรถตัด">' +
-      '<div class="dl-chips" role="group" aria-label="กรองสถานะรถบรรทุก">' + chip('fac', 'open', 'ยังอยู่ที่โรงงาน', state.facChip) + chip('fac', 'QUEUE', 'รอชั่ง', state.facChip) + chip('fac', 'WEIGH_OUT', 'ชั่งออกแล้ว', state.facChip) + chip('fac', 'all', 'ทุกคัน', state.facChip) + '</div></div>';
+      '<div class="dl-tools"><input type="search" id="daily-fac-search" class="dl-input" placeholder="🔍 ทะเบียน / รหัสรถตัด / ชื่อหัวหน้า / รองผู้จัดการ" value="' + esc(state.facSearch) + '" aria-label="ค้นหาทะเบียน รหัสรถตัด หรือชื่อทีม">' +
+      '<div class="dl-chips-row"><div class="dl-chips" role="group" aria-label="กรองสถานะรถบรรทุก">' + chip('fac', 'open', 'ยังอยู่ที่โรงงาน', state.facChip) + chip('fac', 'QUEUE', 'รอชั่ง', state.facChip) + chip('fac', 'WEIGH_OUT', 'ชั่งออกแล้ว', state.facChip) + chip('fac', 'all', 'ทุกคัน', state.facChip) + '</div>' +
+      '<div class="dl-collapse-btns"><button type="button" class="dl-btn dl-btn-sm" data-act="fac-collapse-all">ยุบทั้งหมด</button><button type="button" class="dl-btn dl-btn-sm" data-act="fac-expand-all">ขยายทั้งหมด</button></div></div></div>';
 
     var groups = s.groups.concat(s.extra);
     if (s.unknown.rows.length) groups.push(s.unknown);
     groups = groups.filter(function (g) { return g.rows.length; });
-    groups.sort(function (a, b) {
-      if (a.kind === 'unknown') return 1;
-      if (b.kind === 'unknown') return -1;
-      return (b.factoryPlates - a.factoryPlates) || (b.cyclePlates - a.cyclePlates) || compareCode(a.code, b.code);
-    });
+
+    // นับทะเบียนไม่ซ้ำตามสถานะล่าสุดของแต่ละทะเบียน (ตรงกับ KPI ภาพรวม 100%)
+    function countUniquePlates(rowsList, latestMap) {
+      var seen = {};
+      var fac = 0, out = 0, cyc = 0;
+      rowsList.forEach(function (r) {
+        var p = r.e.plate;
+        if (!p || seen[p]) return;
+        seen[p] = 1;
+        var ref = (latestMap && latestMap[p]) ? latestMap[p] : r;
+        // ถ้าระบุตัวกรองสถานะ ให้ยึดสถานะที่ผ่านตัวกรอง; ถ้าไม่ได้กรอง ให้ยึดเฉพาะเมื่อทะเบียนนี้ล่าสุดอยู่ในกลุ่มนี้
+        if (state.facChip === 'all' && !q && latestMap && latestMap[p] && latestMap[p].g !== r.g) return;
+        cyc++;
+        if (ref.e.status === 'QUEUE' || ref.e.status === 'WEIGH_IN') fac++;
+        else out++;
+      });
+      return { factory: fac, cycle: cyc, out: out };
+    }
+
+    var tree = {};
     var shown = 0;
     groups.forEach(function (g) {
       var rows = g.rows.filter(facRowMatch);
       if (q) {
-        var gMatch = (g.code + ' ' + cidText(g)).toUpperCase().indexOf(q) !== -1;
-        if (!gMatch) rows = rows.filter(function (r) { return (r.e.plate + ' ' + r.e.trailer + ' ' + r.e.qno).toUpperCase().indexOf(q) !== -1; });
+        var teamHay = (g.code + ' ' + cidText(g) + ' ' + (g.manager || '') + ' ' + (g.supervisor || '') + ' ' + (g.reserveLabel || '')).toUpperCase();
+        var gMatch = teamHay.indexOf(q) !== -1;
+        if (!gMatch) {
+          rows = rows.filter(function (r) {
+            return (r.e.plate + ' ' + r.e.trailer + ' ' + r.e.qno).toUpperCase().indexOf(q) !== -1;
+          });
+        }
       }
       if (!rows.length) return;
       shown++;
-      var key = g.code;
-      var open = state.facOpen[key] != null ? state.facOpen[key] : (g.factoryPlates > 0 || !!q);
-      rows.sort(function (a, b) {
-        var oa = a.e.status === 'WEIGH_OUT' ? 1 : 0, ob = b.e.status === 'WEIGH_OUT' ? 1 : 0;
-        return (oa - ob) || ((b.e.qMs || 0) - (a.e.qMs || 0));
+      var mName = g.kind === 'unknown' ? '⚠️ ไม่ระบุรถตัด' : (g.manager || 'ไม่ระบุสายรองผู้จัดการ');
+      var sName = g.kind === 'unknown' ? 'ไม่ระบุหัวหน้าหน่วย' : (g.supervisor || 'ไม่ระบุหัวหน้าหน่วย');
+      var mObj = tree[mName] || (tree[mName] = { name: mName, isUnknown: g.kind === 'unknown', rows: [], sups: {} });
+      var sObj = mObj.sups[sName] || (mObj.sups[sName] = { name: sName, rows: [], items: [] });
+      var gStats = (state.facChip === 'all' && !q)
+        ? { factory: g.factoryPlates, cycle: g.cyclePlates, out: g.outPlates }
+        : countUniquePlates(rows, s.latestPlates);
+      sObj.items.push({ g: g, rows: rows, stats: gStats });
+      rows.forEach(function (r) { mObj.rows.push(r); sObj.rows.push(r); });
+    });
+
+    if (!shown) {
+      html += '<div class="dl-empty">' + (s.totals.rows ? 'ไม่พบรถบรรทุกตามตัวกรอง' : 'ไม่มีข้อมูลในรอบนี้') + '</div>';
+      html += '</section>';
+      return html;
+    }
+
+    // คำนวณยอดทะเบียนไม่ซ้ำระดับสาย/หน่วยจาก latestPlates (ถ้าไม่ได้กรอง) หรือจาก rows ที่ผ่านกรอง
+    function calcBranchStats(itemsList, rowsList) {
+      if (state.facChip === 'all' && !q) {
+        var f = 0, c = 0, o = 0;
+        itemsList.forEach(function (it) { f += it.stats.factory; o += it.stats.out; c += (it.stats.factory + it.stats.out); });
+        return { factory: f, cycle: c, out: o };
+      }
+      var seen = {}, f2 = 0, o2 = 0, c2 = 0;
+      rowsList.forEach(function (r) {
+        var p = r.e.plate;
+        if (!p || seen[p]) return;
+        seen[p] = 1;
+        c2++;
+        if (r.e.status === 'QUEUE' || r.e.status === 'WEIGH_IN') f2++;
+        else o2++;
       });
-      html += '<div class="dl-fac-group' + (open ? ' open' : '') + '">' +
-        '<button type="button" class="dl-fac-head" data-act="fac-toggle" data-code="' + esc(key) + '" aria-expanded="' + open + '">' +
-        '<span class="dl-fac-code">' + esc(groupTitle(g)) + ' <small>' + esc(cidText(g)) + '</small></span>' +
-        '<span class="dl-fac-nums">🏭 ' + g.factoryPlates + ' อยู่โรงงาน · 🚛 ' + g.cyclePlates + ' ในรอบ · ✅ ' + g.outPlates + ' ชั่งออกแล้ว</span>' +
-        '<span class="dl-chev" aria-hidden="true">' + (open ? '▾' : '▸') + '</span></button>';
-      if (open) {
-        html += '<ul class="dl-fac-list">' + rows.map(function (r) { return truckRowHtml(r, g.kind === 'unknown'); }).join('') + '</ul>';
+      return { factory: f2, cycle: c2, out: o2 };
+    }
+
+    var mgrList = Object.keys(tree).map(function (k) {
+      var mObj = tree[k];
+      var supList = Object.keys(mObj.sups).map(function (sk) {
+        var sObj = mObj.sups[sk];
+        sObj.items.sort(function (a, b) {
+          return (b.stats.factory - a.stats.factory) || (b.stats.cycle - a.stats.cycle) || compareCode(a.g.code, b.g.code);
+        });
+        sObj.stats = calcBranchStats(sObj.items, sObj.rows);
+        return sObj;
+      }).sort(function (a, b) {
+        return (b.stats.factory - a.stats.factory) || (b.stats.cycle - a.stats.cycle) || compareThai(a.name, b.name);
+      });
+      var allItems = [];
+      supList.forEach(function (sObj) { allItems = allItems.concat(sObj.items); });
+      mObj.supList = supList;
+      mObj.stats = calcBranchStats(allItems, mObj.rows);
+      return mObj;
+    }).sort(function (a, b) {
+      if (a.isUnknown !== b.isUnknown) return a.isUnknown ? 1 : -1;
+      return (b.stats.factory - a.stats.factory) || (b.stats.cycle - a.stats.cycle) || compareThai(a.name, b.name);
+    });
+
+    html += '<div class="dl-team-wrap">';
+    mgrList.forEach(function (mObj) {
+      var mKey = 'fmgr:' + mObj.name;
+      var mOpen = forceExpandFac ? true : !state.teamCollapsed[mKey];
+      html += '<div class="dl-mgr-group" data-fac-mgr="' + esc(mObj.name) + '">' +
+        '<button type="button" class="dl-mgr-head" data-act="team-toggle" data-val="' + esc(mKey) + '" aria-expanded="' + mOpen + '">' +
+        '<div class="dl-mgr-info"><div class="dl-mgr-title">' + (mObj.isUnknown ? '' : '⭐ ') + esc(mObj.name) + '</div>' +
+        '<div class="dl-mgr-meta">🏭 <b>' + mObj.stats.factory + '</b> อยู่โรงงาน · 🚛 <b>' + mObj.stats.cycle + '</b> ในรอบ · ✅ <b>' + mObj.stats.out + '</b> ชั่งออกแล้ว</div></div>' +
+        '<span class="dl-chev-btn" aria-hidden="true">' + (mOpen ? '▾' : '▸') + '</span></button>';
+      if (mOpen) {
+        html += '<div class="dl-mgr-body">';
+        mObj.supList.forEach(function (sObj) {
+          var sKey = 'fsup:' + mObj.name + '|' + sObj.name;
+          var sOpen = forceExpandFac ? true : !state.teamCollapsed[sKey];
+          html += '<div class="dl-sup-group" data-fac-sup="' + esc(sObj.name) + '">' +
+            '<button type="button" class="dl-sup-head" data-act="team-toggle" data-val="' + esc(sKey) + '" aria-expanded="' + sOpen + '">' +
+            '<div class="dl-sup-info"><div class="dl-sup-title">👤 ' + esc(sObj.name) + '</div>' +
+            '<div class="dl-sup-meta">🏭 <b>' + sObj.stats.factory + '</b> อยู่โรงงาน · 🚛 <b>' + sObj.stats.cycle + '</b> ในรอบ · ✅ <b>' + sObj.stats.out + '</b> ชั่งออกแล้ว</div></div>' +
+            '<span class="dl-chev-btn" aria-hidden="true">' + (sOpen ? '▾' : '▸') + '</span></button>';
+          if (sOpen) {
+            html += '<div class="dl-fac-groups-list">';
+            sObj.items.forEach(function (it) {
+              var g = it.g;
+              var rows = it.rows.slice().sort(function (a, b) {
+                var oa = a.e.status === 'WEIGH_OUT' ? 1 : 0, ob = b.e.status === 'WEIGH_OUT' ? 1 : 0;
+                return (oa - ob) || ((b.e.qMs || 0) - (a.e.qMs || 0));
+              });
+              var key = g.code;
+              var open = state.facOpen[key] != null ? state.facOpen[key] : (it.stats.factory > 0 || !!q);
+              html += '<div class="dl-fac-group' + (open ? ' open' : '') + '">' +
+                '<button type="button" class="dl-fac-head" data-act="fac-toggle" data-code="' + esc(key) + '" aria-expanded="' + open + '">' +
+                '<span class="dl-fac-code">🚜 ' + esc(groupTitle(g)) + ' <small>' + esc(cidText(g)) + '</small>' +
+                (g.reserveLabel ? ' <span class="dl-res-badge">' + esc(g.reserveLabel) + '</span>' : '') + '</span>' +
+                '<span class="dl-fac-nums">🏭 ' + it.stats.factory + ' อยู่โรงงาน · 🚛 ' + it.stats.cycle + ' ในรอบ · ✅ ' + it.stats.out + ' ชั่งออกแล้ว</span>' +
+                '<span class="dl-chev" aria-hidden="true">' + (open ? '▾' : '▸') + '</span></button>';
+              if (open) {
+                html += '<ul class="dl-fac-list">' + rows.map(function (r) { return truckRowHtml(r, g.kind === 'unknown'); }).join('') + '</ul>';
+              }
+              html += '</div>';
+            });
+            html += '</div>';
+          }
+          html += '</div>';
+        });
+        html += '</div>';
       }
       html += '</div>';
     });
-    if (!shown) html += '<div class="dl-empty">' + (s.totals.rows ? 'ไม่พบรถบรรทุกตามตัวกรอง' : 'ไม่มีข้อมูลในรอบนี้') + '</div>';
-    html += '</section>';
+    html += '</div></section>';
     return html;
   }
 
@@ -729,7 +942,7 @@
     var s = state.lastSummary;
     if (!g || !s) { body.innerHTML = '<div class="dl-empty">ไม่พบข้อมูล</div>'; return; }
     var prev = buildDailySummary(addDays(state.dateStr, -1));
-    var pg = g.kind === 'plan' ? prev.groupMap[g.code] : null;
+    var pg = (g.kind === 'plan' || g.kind === 'reserve') ? prev.groupMap[g.code] : null;
     var dl = function (cur, p, unit, d) { return pg ? deltaHtml(cur, p, unit, d) : ''; };
     var rows = g.rows.slice().sort(function (a, b) {
       var ka = a.evOut ? (a.e.outMs || 0) : (a.e.inMs || a.e.qMs || 0);
@@ -750,7 +963,17 @@
     });
     var title = (g.rank ? '#' + g.rank + ' ' : '') + g.code;
     document.getElementById('daily-sheet-title').textContent = '🚜 ' + title;
-    document.getElementById('daily-sheet-sub').textContent = (g.kind === 'plan' ? ((g.manager || '-') + ' › ' + (g.supervisor || '-')) : (g.kind === 'unknown' ? 'แปลงรหัสรถตัดไม่ได้' : 'ไม่อยู่ในกลุ่ม 80 คัน')) + ' · cutter_id ' + cidText(g);
+    var subText = '';
+    if (g.kind === 'reserve') {
+      subText = '⭐ ' + (g.manager || '-') + ' › 👤 ' + (g.supervisor || '-') + ' · ' + (g.reserveLabel || 'รถสำรอง') + ' · cutter_id ' + cidText(g);
+    } else if (g.kind === 'plan') {
+      subText = '⭐ ' + (g.manager || '-') + ' › 👤 ' + (g.supervisor || '-') + ' · cutter_id ' + cidText(g);
+    } else if (g.kind === 'unknown') {
+      subText = 'แปลงรหัสรถตัดไม่ได้ · cutter_id ' + cidText(g);
+    } else {
+      subText = 'นอกกลุ่มหลัก · cutter_id ' + cidText(g);
+    }
+    document.getElementById('daily-sheet-sub').textContent = subText;
     var html = '<div class="dl-sheet-stats">' +
       '<div><span>ตันสุทธิในรอบ</span><b id="daily-sheet-tons">' + fmtTons(g.tons) + '</b>' + dl(g.tons, pg ? pg.tons : 0, 'ตัน', true) + '</div>' +
       '<div><span>ตู้ชั่งออก</span><b id="daily-sheet-out">' + g.outCnt + '</b>' + dl(g.outCnt, pg ? pg.outCnt : 0, 'ตู้', false) + '</div>' +
@@ -807,6 +1030,37 @@
     else if (act === 'fac-toggle') {
       var cur = t.getAttribute('aria-expanded') === 'true';
       state.facOpen[code] = !cur; render();
+    }
+    else if (act === 'team-toggle') {
+      state.teamCollapsed[val] = !state.teamCollapsed[val];
+      render();
+    }
+    else if (act === 'daily-collapse-all' || act === 'daily-expand-all') {
+      var collapse = (act === 'daily-collapse-all');
+      var sCur = state.lastSummary;
+      if (sCur) {
+        sCur.groups.forEach(function (g) {
+          var m = g.manager || 'ไม่ระบุสายรองผู้จัดการ';
+          var sp = g.supervisor || 'ไม่ระบุหัวหน้าหน่วย';
+          state.teamCollapsed['dmgr:' + m] = collapse;
+          state.teamCollapsed['dsup:' + m + '|' + sp] = collapse;
+        });
+      }
+      render();
+    }
+    else if (act === 'fac-collapse-all' || act === 'fac-expand-all') {
+      var fCollapse = (act === 'fac-collapse-all');
+      var sCur2 = state.lastSummary;
+      if (sCur2) {
+        sCur2.groups.concat(sCur2.extra).forEach(function (g) {
+          var m = g.manager || 'ไม่ระบุสายรองผู้จัดการ';
+          var sp = g.supervisor || 'ไม่ระบุหัวหน้าหน่วย';
+          state.teamCollapsed['fmgr:' + m] = fCollapse;
+          state.teamCollapsed['fsup:' + m + '|' + sp] = fCollapse;
+        });
+        state.teamCollapsed['fmgr:⚠️ ไม่ระบุรถตัด'] = fCollapse;
+      }
+      render();
     }
     else if (act === 'open') openSheet(code, false);
     else if (act === 'open-trucks') openSheet(code, true);
