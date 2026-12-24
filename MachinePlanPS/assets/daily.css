@@ -704,6 +704,30 @@ html[data-theme="outdoor"] #daily-sheet-wrap {
 .dl-sup-title { font-size: 14.5px; font-weight: 800; color: var(--dl-text); line-height: 1.25; }
 .dl-sup-meta { font-size: 12px; font-weight: 700; color: var(--dl-text-2); line-height: 1.35; }
 
+/* แถวยอดวันนี้รายคนในหัวกลุ่ม (รองผู้จัดการ → หัวหน้าหน่วย, หัวหน้าหน่วย → รถตัด) */
+.dl-head-people { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; }
+.dl-person-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--dl-surface);
+  border: 1px solid var(--dl-border);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dl-text-2);
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.dl-person-name { font-weight: 800; color: var(--dl-text); overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.dl-person-tons { font-weight: 800; color: var(--dl-green); font-variant-numeric: tabular-nums; }
+.dl-person-unit { font-size: 10px; font-weight: 700; color: var(--dl-muted); }
+.dl-person-pill.dl-zero { opacity: 0.6; }
+.dl-person-pill.dl-zero .dl-person-tons { color: var(--dl-muted); }
+.dl-person-more { font-size: 10.5px; font-weight: 700; color: var(--dl-muted); padding: 1px 3px; align-self: center; }
+
 .dl-sup-group > .dl-grid,
 .dl-fac-groups-list {
   padding: 8px;

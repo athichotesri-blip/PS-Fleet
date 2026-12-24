@@ -511,6 +511,36 @@
     return '<button type="button" class="dl-chip' + (cur === val ? ' active' : '') + '" data-act="' + group + '" data-val="' + esc(val) + '" aria-pressed="' + (cur === val) + '">' + label + '</button>';
   }
 
+  // แถวยอดวันนี้รายคนในหัวกลุ่ม: รองผู้จัดการ → รายหัวหน้าหน่วย, หัวหน้าหน่วย → รายรถตัด (แสดงสูงสุดไม่ให้รก)
+  function mgrPeopleHtml(supList) {
+    var sorted = supList.slice().sort(function (a, b) { return (b.tons - a.tons) || compareThai(a.name, b.name); });
+    if (!sorted.length) return '';
+    var maxShow = 6;
+    var out = '<div class="dl-head-people" aria-label="ยอดวันนี้รายหัวหน้าหน่วย">';
+    sorted.slice(0, maxShow).forEach(function (x) {
+      out += '<span class="dl-person-pill' + (x.tons > 0 ? '' : ' dl-zero') + '">' +
+        '<span class="dl-person-name">' + esc(x.name) + '</span>' +
+        '<b class="dl-person-tons">' + fmtTons(x.tons) + '</b><span class="dl-person-unit">ตัน</span></span>';
+    });
+    if (sorted.length > maxShow) out += '<span class="dl-person-more">+อีก ' + (sorted.length - maxShow) + ' คน</span>';
+    out += '</div>';
+    return out;
+  }
+  function supPeopleHtml(items) {
+    var sorted = items.slice().sort(function (a, b) { return (b.tons - a.tons) || (b.outCnt - a.outCnt) || compareCode(a.code, b.code); });
+    if (!sorted.length) return '';
+    var maxShow = 5;
+    var out = '<div class="dl-head-people" aria-label="ยอดวันนี้รายรถตัด">';
+    sorted.slice(0, maxShow).forEach(function (x) {
+      out += '<span class="dl-person-pill' + (x.tons > 0 ? '' : ' dl-zero') + '">' +
+        '<span class="dl-person-name">' + esc(x.code) + '</span>' +
+        '<b class="dl-person-tons">' + fmtTons(x.tons) + '</b><span class="dl-person-unit">ตัน</span></span>';
+    });
+    if (sorted.length > maxShow) out += '<span class="dl-person-more">+อีก ' + (sorted.length - maxShow) + ' คัน</span>';
+    out += '</div>';
+    return out;
+  }
+
   function render() {
     var el = root();
     var fel = factoryRoot();
@@ -620,15 +650,16 @@
         mgrList.forEach(function (mObj) {
           var mKey = 'dmgr:' + mObj.name;
           var mOpen = forceExpandDaily ? true : !state.teamCollapsed[mKey];
+          var supList = Object.keys(mObj.sups).map(function (k) { return mObj.sups[k]; }).sort(function (a, c) {
+            return (c.tons - a.tons) || compareThai(a.name, c.name);
+          });
           html += '<div class="dl-mgr-group" data-mgr="' + esc(mObj.name) + '">' +
             '<button type="button" class="dl-mgr-head" data-act="team-toggle" data-val="' + esc(mKey) + '" aria-expanded="' + mOpen + '">' +
             '<div class="dl-mgr-info"><div class="dl-mgr-title">⭐ ' + esc(mObj.name) + '</div>' +
-            '<div class="dl-mgr-meta">' + mObj.total + ' คัน · ⚖️ <b>' + fmtTons(mObj.tons) + '</b> ตัน · 🚛 <b>' + fmtInt(mObj.outCnt) + '</b> ตู้ · ✅ ' + mObj.active + ' คันมีผลงาน</div></div>' +
+            '<div class="dl-mgr-meta">' + mObj.total + ' คัน · ⚖️ <b>' + fmtTons(mObj.tons) + '</b> ตัน · 🚛 <b>' + fmtInt(mObj.outCnt) + '</b> ตู้ · ✅ ' + mObj.active + ' คันมีผลงาน</div>' +
+            mgrPeopleHtml(supList) + '</div>' +
             '<span class="dl-chev-btn" aria-hidden="true">' + (mOpen ? '▾' : '▸') + '</span></button>';
           if (mOpen) {
-            var supList = Object.keys(mObj.sups).map(function (k) { return mObj.sups[k]; }).sort(function (a, c) {
-              return (c.tons - a.tons) || compareThai(a.name, c.name);
-            });
             html += '<div class="dl-mgr-body">';
             supList.forEach(function (sObj) {
               var sKey = 'dsup:' + mObj.name + '|' + sObj.name;
@@ -661,7 +692,8 @@
               html += '<div class="dl-sup-group" data-sup="' + esc(sObj.name) + '">' +
                 '<button type="button" class="dl-sup-head" data-act="team-toggle" data-val="' + esc(sKey) + '" aria-expanded="' + sOpen + '">' +
                 '<div class="dl-sup-info"><div class="dl-sup-title">👤 ' + esc(sObj.name) + '</div>' +
-                '<div class="dl-sup-meta">' + sObj.total + ' คัน · ⚖️ <b>' + fmtTons(sObj.tons) + '</b> ตัน · 🚛 <b>' + fmtInt(sObj.outCnt) + '</b> ตู้ · ✅ ' + sObj.active + ' คันมีผลงาน</div></div>' +
+                '<div class="dl-sup-meta">' + sObj.total + ' คัน · ⚖️ <b>' + fmtTons(sObj.tons) + '</b> ตัน · 🚛 <b>' + fmtInt(sObj.outCnt) + '</b> ตู้ · ✅ ' + sObj.active + ' คันมีผลงาน</div>' +
+                supPeopleHtml(sObj.items) + '</div>' +
                 '<span class="dl-chev-btn" aria-hidden="true">' + (sOpen ? '▾' : '▸') + '</span></button>';
               if (sOpen) {
                 html += '<div class="dl-grid">';
