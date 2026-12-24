@@ -1,4 +1,4 @@
-var CACHE_NAME = 'ps-harvester-pwa-v15';
+var CACHE_NAME = 'ps-harvester-pwa-v16';
 
 // Critical files: if any of these fail, reject install so existing cache remains intact
 var CRITICAL_ASSETS = [
@@ -31,6 +31,7 @@ var OPTIONAL_ASSETS = [
   './vendor/leaflet/leaflet.css',
   './vendor/leaflet/leaflet.js',
   './data/plans_target.js',
+  './data/plans_all.js',
   './data/plans_group_summary.js',
   './data/tons_by_cutter.json',
   './data/cutter_id_map.json',
@@ -57,7 +58,7 @@ self.addEventListener('install', function (event) {
         return Promise.all(
           OPTIONAL_ASSETS.map(function (assetUrl) {
             return cacheSingle(cache, assetUrl).catch(function (err) {
-              console.warn('[SW v15] Optional asset skipped:', assetUrl, err && err.message ? err.message : err);
+              console.warn('[SW v16] Optional asset skipped:', assetUrl, err && err.message ? err.message : err);
             });
           })
         );

@@ -937,7 +937,7 @@
     };
 
     // ================= 0a. Reserve Vehicle Config & Data Version (กลางสำหรับทุกแท็บ) =================
-    window.PS_DATA_VERSION = '20261224-teamfee';
+    window.PS_DATA_VERSION = '20261224-fix3';
     window.PS_RESERVE_TEAM = { T1: 'T63' };
     window.PS_RESERVE_LABEL = { T1: 'รถสำรอง T63' };
     window.getReserveFor = function(code) {
@@ -961,11 +961,42 @@
     function escHtmlPlot(s) {
       return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     }
+    // ค้นชื่อชาวไร่สำรองจาก dataset กลาง เมื่อ object แปลงที่ส่งมาไม่มีชื่อ (กันเคสข้อมูลเก่า/แคชค้าง)
+    window.resolvePlotFarmer = function(code) {
+      const c = String(code == null ? '' : code).trim().replace(/\.0+$/, '');
+      if (!c) return '';
+      const all = window._PLANS_ALL_DATA && window._PLANS_ALL_DATA.features;
+      if (all && all.length) {
+        for (let i = 0; i < all.length; i++) {
+          const p = all[i] && all[i].properties;
+          if (p && String(p.c == null ? '' : p.c).trim() === c) {
+            const v = String(p.f != null && p.f !== '' ? p.f : (p.farmer != null ? p.farmer : '')).trim();
+            if (v && v !== '-') return v;
+          }
+        }
+      }
+      const gs = window._PLANS_GROUP_SUMMARY;
+      if (gs && typeof gs === 'object') {
+        for (const k in gs) {
+          const arr = gs[k] && gs[k].plots;
+          if (!Array.isArray(arr)) continue;
+          for (let i = 0; i < arr.length; i++) {
+            const p = arr[i];
+            if (p && String(p.code == null ? '' : p.code).trim() === c) {
+              const v = String(p.farmer != null ? p.farmer : '').trim();
+              if (v && v !== '-') return v;
+            }
+          }
+        }
+      }
+      return '';
+    };
     window.buildPlotInfoHtml = function(plot) {
       if (!plot) return '';
       const code = String(plot.code != null ? plot.code : (plot.c != null ? plot.c : '')).trim();
       const name = String(plot.name != null ? plot.name : (plot.n != null ? plot.n : '')).trim();
-      const farmerRaw = String(plot.farmer != null ? plot.farmer : (plot.f != null ? plot.f : '')).trim();
+      let farmerRaw = String(plot.farmer != null ? plot.farmer : (plot.f != null ? plot.f : '')).trim();
+      if (!farmerRaw || farmerRaw === '-') farmerRaw = window.resolvePlotFarmer(code);
       const farmer = farmerRaw && farmerRaw !== '-' ? farmerRaw : 'ยังไม่ระบุชื่อชาวไร่';
       const quotaRaw = String(plot.quota != null ? plot.quota : (plot.q != null ? plot.q : '')).trim();
       const quota = quotaRaw && quotaRaw !== '-' ? quotaRaw : 'ยังไม่ระบุ';
@@ -1650,47 +1681,55 @@
     }
 
     function bindPlotPopup(f, layer) {
-      layer.on('click', () => {
+      // ผูก popup ครั้งเดียวด้วย content function + ใช้ event popupopen ทำ async เพิ่มเติม
+      // (เดิม bindPopup+openPopup ใน click handler ซ้ำกับ click handler ของ Leaflet ทำให้คลิกครั้งถัดไปปิดทันที)
+      layer.bindPopup(() => {
         const p = f.properties || {};
         const bb = p.bbox || [16.65, 100.25, 16.65, 100.25];
         const cLat = ((bb[0] + bb[2]) / 2).toFixed(6);
         const cLng = ((bb[1] + bb[3]) / 2).toFixed(6);
         const done = harvestedMap[p.c];
         const statusHtml = done
-          ? `<div class="text-emerald-300 font-bold">✅ ${done.status || 'ตัดเสร็จแล้ว'} โดย ${done.cutter || (done.by === 'machine' ? 'จักรกล' : 'ผู้รับเหมา')}</div>`
+          ? `<div class="text-emerald-300 font-bold">✅ ${escHtmlPlot(done.status || 'ตัดเสร็จแล้ว')} โดย ${escHtmlPlot(done.cutter || (done.by === 'machine' ? 'จักรกล' : 'ผู้รับเหมา'))}</div>`
           : `<div class="text-amber-300 font-semibold">⏳ คงเหลือ (รอตัด)</div>`;
 
-        layer.bindPopup(`
+        return `
           <div class="text-xs space-y-1.5 min-w-[210px] max-w-[270px]">
             ${window.buildPlotInfoHtml(p)}
             ${statusHtml}
-            ${!done ? `<div id="plot-risk-${p.c}" class="text-[11px] text-slate-300 bg-slate-800/80 px-2 py-1 rounded">⏳ กำลังเช็กความเสี่ยงติดหล่ม...</div>` : ''}
+            ${!done ? `<div id="plot-risk-${escHtmlPlot(p.c)}" class="text-[11px] text-slate-300 bg-slate-800/80 px-2 py-1 rounded">⏳ กำลังเช็กความเสี่ยงติดหล่ม...</div>` : ''}
             <a href="https://www.google.com/maps/dir/?api=1&destination=${cLat},${cLng}" target="_blank"
                class="inline-flex items-center gap-1 mt-1 bg-cyan-600 text-white px-2.5 py-1.5 rounded-lg font-bold text-[11px] w-full justify-center">
               🧭 นำทางไปแปลงนี้
             </a>
           </div>
-        `).openPopup();
+        `;
+      });
 
-        if (!done) {
-          fetchWithTimeout(`https://api.open-meteo.com/v1/forecast?latitude=${cLat}&longitude=${cLng}&hourly=rain,soil_moisture_0_to_7cm&past_days=1&forecast_days=1&timezone=Asia/Bangkok`)
-            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-            .then(d => {
-              const el = document.getElementById(`plot-risk-${p.c}`);
-              if (!el) return;
-              const hourly = (d && d.hourly) ? d.hourly : {};
-              const rain24 = (hourly.rain || []).slice(-24).reduce((s, v) => s + (v || 0), 0);
-              const moistArr = (hourly.soil_moisture_0_to_7cm || []).filter(v => v != null);
-              const moistLast = moistArr.length ? moistArr[moistArr.length - 1] : null;
-              const moist = moistLast != null ? moistLast : 0;
-              if (moist > 0.35 || rain24 > 20) el.innerHTML = `<span class="text-rose-400 font-bold">🔴 เสี่ยงติดหล่ม (ลงได้ 30%)</span>`;
-              else if (moist > 0.25 || rain24 > 5) el.innerHTML = `<span class="text-amber-300 font-bold">🟡 ระวังจุดลุ่ม (ลงได้ 70%)</span>`;
-              else el.innerHTML = `<span class="text-emerald-400 font-bold">🟢 ดินปกติ (ลงได้ 95%)</span>`;
-            }).catch(() => {
-              const el = document.getElementById(`plot-risk-${p.c}`);
-              if (el) el.innerText = '⚠️ เช็กความเสี่ยงอากาศไม่ได้';
-            });
-        }
+      layer.on('popupopen', () => {
+        const p = f.properties || {};
+        const done = harvestedMap[p.c];
+        if (done) return;
+        const bb = p.bbox || [16.65, 100.25, 16.65, 100.25];
+        const cLat = ((bb[0] + bb[2]) / 2).toFixed(6);
+        const cLng = ((bb[1] + bb[3]) / 2).toFixed(6);
+        fetchWithTimeout(`https://api.open-meteo.com/v1/forecast?latitude=${cLat}&longitude=${cLng}&hourly=rain,soil_moisture_0_to_7cm&past_days=1&forecast_days=1&timezone=Asia/Bangkok`)
+          .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(d => {
+            const el = document.getElementById(`plot-risk-${p.c}`);
+            if (!el) return;
+            const hourly = (d && d.hourly) ? d.hourly : {};
+            const rain24 = (hourly.rain || []).slice(-24).reduce((s, v) => s + (v || 0), 0);
+            const moistArr = (hourly.soil_moisture_0_to_7cm || []).filter(v => v != null);
+            const moistLast = moistArr.length ? moistArr[moistArr.length - 1] : null;
+            const moist = moistLast != null ? moistLast : 0;
+            if (moist > 0.35 || rain24 > 20) el.innerHTML = `<span class="text-rose-400 font-bold">🔴 เสี่ยงติดหล่ม (ลงได้ 30%)</span>`;
+            else if (moist > 0.25 || rain24 > 5) el.innerHTML = `<span class="text-amber-300 font-bold">🟡 ระวังจุดลุ่ม (ลงได้ 70%)</span>`;
+            else el.innerHTML = `<span class="text-emerald-400 font-bold">🟢 ดินปกติ (ลงได้ 95%)</span>`;
+          }).catch(() => {
+            const el = document.getElementById(`plot-risk-${p.c}`);
+            if (el) el.innerText = '⚠️ เช็กความเสี่ยงอากาศไม่ได้';
+          });
       });
     }
 
@@ -2502,7 +2541,11 @@
           if (bb && v.lat >= bb[0] && v.lat <= bb[2] && v.lng >= bb[1] && v.lng <= bb[3]) {
             const coords = f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : f.geometry.coordinates.map(p => p[0]);
             if (coords.some(ring => pip(v.lat, v.lng, ring))) {
-              return { code: f.properties.c, name: f.properties.n, group: f.properties.g, area: f.properties.a, quota: f.properties.q, farmer: f.properties.f, isOut };
+            const fp = f.properties || {};
+            const farmerName = String(fp.f != null && String(fp.f).trim() !== '' ? fp.f : (fp.farmer != null ? fp.farmer : '')).trim();
+            const found = { code: fp.c, name: fp.n, group: fp.g, area: fp.a, quota: fp.q, farmer: farmerName, isOut };
+            if (!found.farmer) found.farmer = window.resolvePlotFarmer(fp.c);
+            return found;
             }
           }
         }
@@ -2873,9 +2916,11 @@
           const m = L.marker([v.lat, v.lng], { icon }).addTo(map);
           m._vid = v.id;
           m._pinKey = pinKey;
-          m.on('click', () => {
+          // ใช้กลไก popup ของ Leaflet อย่างเดียว (ไม่ผูก click ซ้ำเอง) เพื่อไม่ให้คลิกครั้งถัดไปเปิดแล้วปิดทันที
+          m.bindPopup('');
+          m.on('popupopen', () => {
             const cur = vehicles.find(x => x.id === m._vid) || v;
-            m.bindPopup(buildVehiclePopupHtml(cur)).openPopup();
+            m.setPopupContent(buildVehiclePopupHtml(cur));
           });
           markers[v.id] = m;
         }
