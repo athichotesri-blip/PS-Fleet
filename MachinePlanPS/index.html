@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="assets/app.css" />
   <link rel="stylesheet" href="assets/outdoor.css" />
   <link rel="stylesheet" href="assets/daily.css" />
+  <link rel="stylesheet" href="assets/outplan.css" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <script src="vendor/leaflet/leaflet.js"></script>
 
@@ -603,6 +604,9 @@
             </div>
           </section>
 
+          <!-- การ์ดสรุปแปลงนอกแผน (Besttech SmartFarm) -->
+          <section id="home-outplan-card" aria-label="สรุปแปลงนอกแผน Besttech"></section>
+
           <!-- การ์ดเชิญชวนติดตั้งแอป (ซ่อนอัตโนมัติในโหมด standalone หรือเมื่อกดปิด 7 วัน) -->
           <div id="pwa-install-card" class="hidden" aria-label="ติดตั้งแอป PS Fleet">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -702,6 +706,10 @@
         <span class="legend-chip" style="border-color:#3b82f6;padding:2px 8px;font-size:12px;"><span class="legend-sw" style="border-color:#3b82f6;background:#2563eb;width:10px;height:10px;"></span>จักรกลตัดเสร็จ</span>
         <span class="legend-chip" style="border-color:#ef4444;padding:2px 8px;font-size:12px;"><span class="legend-sw" style="border-color:#ef4444;background:#dc2626;width:10px;height:10px;"></span>ผู้รับเหมาตัดเสร็จ</span>
       </div>
+      <button type="button" id="btn-toggle-outplan-layer" class="op-layer-toggle" aria-pressed="false"
+              onclick="window.PSOutPlan && window.PSOutPlan.toggleLayer()">
+        <span>🟠 แปลงนอกแผน Besttech</span><span>ปิด</span>
+      </button>
     </aside>
 
     <!-- แจ้งเตือน & แบนเนอร์กลุ่มที่เลือก (แสดงเฉพาะเมื่อมี พ้นขอบบนไอโฟน) -->
@@ -739,6 +747,9 @@
         </div>
       </div>
     </div>
+
+    <!-- แบนเนอร์ผลวิเคราะห์รอยตัด GPS (แสดงเมื่อกดดูรอยตัด) -->
+    <div id="harvest-track-banner" class="hidden" role="region" aria-label="ผลการวิเคราะห์รอยตัด GPS"></div>
 
     <!-- แบนเนอร์ผลตรวจตำแหน่งปัจจุบัน -->
     <div id="my-loc-banner" class="hidden" role="status" aria-live="polite">
@@ -898,6 +909,37 @@
     </section>
   </div>
 
+  <!-- ================= MODAL: รายการแปลงนอกแผน (Besttech SmartFarm) ================= -->
+  <div id="outplan-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="op-modal-title">
+    <div class="op-modal-head">
+      <div class="op-modal-title-wrap">
+        <h3 id="op-modal-title" class="op-modal-title">🟠 รายการแปลงนอกแผน (Besttech)</h3>
+        <div id="op-modal-sub" class="op-modal-sub"></div>
+      </div>
+      <div class="op-modal-head-btns">
+        <button type="button" class="op-head-btn op-head-btn-refresh" onclick="window.PSOutPlan && window.PSOutPlan.refresh()">🔄 รีเฟรช</button>
+        <button type="button" class="op-head-btn" onclick="window.PSOutPlan && window.PSOutPlan.closeModal()">✕ ปิด</button>
+      </div>
+    </div>
+    <div class="op-modal-controls">
+      <div id="op-kpi-strip" class="op-kpi-strip"></div>
+      <div class="op-filter-row">
+        <input type="text" id="op-search" class="op-input" oninput="window.PSOutPlan && window.PSOutPlan.onSearchInput(this.value)"
+               placeholder="🔍 ค้นหา รหัสแปลง, ชื่อแปลง, เบอร์รถ (เช่น T37, J15), ชาวไร่..." aria-label="ค้นหาแปลงนอกแผน" />
+        <select id="op-filter-mgr" class="op-select" onchange="window.PSOutPlan && window.PSOutPlan.onMgrChange(this.value)" aria-label="กรองตามรองผู้จัดการ">
+          <option value="">⭐ รองผู้จัดการ: ทั้งหมด</option>
+        </select>
+        <select id="op-filter-sup" class="op-select" onchange="window.PSOutPlan && window.PSOutPlan.onSupChange(this.value)" aria-label="กรองตามหัวหน้าหน่วย">
+          <option value="">👤 หัวหน้าหน่วย: ทั้งหมด</option>
+        </select>
+      </div>
+      <div id="op-chip-bar" class="op-chip-bar"></div>
+    </div>
+    <div class="op-modal-body">
+      <div id="op-modal-list" class="op-modal-body-inner"></div>
+    </div>
+  </div>
+
   <!-- ================= BOTTOM NAVIGATION (5 ICONS) ================= -->
   <nav id="bottom-nav" aria-label="แถบนำทางล่าง">
     <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-btn active" aria-current="page">
@@ -937,7 +979,8 @@
     };
 
     // ================= 0a. Reserve Vehicle Config & Data Version (กลางสำหรับทุกแท็บ) =================
-    window.PS_DATA_VERSION = '20261224-fix3';
+    window.PS_DATA_VERSION = '20261229-outplan1';
+    window.PS_GAS_FLEET_URL = APP_CONFIG.GAS_FLEET_URL;
     window.PS_RESERVE_TEAM = { T1: 'T63' };
     window.PS_RESERVE_LABEL = { T1: 'รถสำรอง T63' };
     window.getReserveFor = function(code) {
@@ -1328,6 +1371,8 @@
     // ================= 2. Map & Plots =================
     const map = L.map('map', { zoomControl: false }).setView([16.65, 100.25], 10);
     const canvasRenderer = L.canvas({ padding: 0.4 });
+    window._PS_MAP = map;
+    window._PS_CANVAS_RENDERER = canvasRenderer;
     L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
       maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
     }).addTo(map);
@@ -1629,6 +1674,7 @@
       if (window.PSDaily && window.PSDaily._state && window.PSDaily._state.visible) {
         window.PSDaily.render();
       }
+      if (window.PSOutPlan) window.PSOutPlan.onTeamConfigUpdated();
     }
 
     async function syncGoogleSheet() {
@@ -1698,6 +1744,7 @@
             ${window.buildPlotInfoHtml(p)}
             ${statusHtml}
             ${!done ? `<div id="plot-risk-${escHtmlPlot(p.c)}" class="text-[11px] text-slate-300 bg-slate-800/80 px-2 py-1 rounded">⏳ กำลังเช็กความเสี่ยงติดหล่ม...</div>` : ''}
+            ${window.PSOutPlan ? window.PSOutPlan.getPopupBesttechHtml(p.c) : ''}
             <a href="https://www.google.com/maps/dir/?api=1&destination=${cLat},${cLng}" target="_blank"
                class="inline-flex items-center gap-1 mt-1 bg-cyan-600 text-white px-2.5 py-1.5 rounded-lg font-bold text-[11px] w-full justify-center">
               🧭 นำทางไปแปลงนี้
@@ -2655,6 +2702,7 @@
       syncGoogleSheet();
       fetchTons();
       fetchLiveGPS();
+      if (window.PSOutPlan) window.PSOutPlan.loadData(false);
     }
 
     async function fetchLiveGPS() {
@@ -3756,6 +3804,16 @@
         closeVehiclePlotsModal();
         return;
       }
+      const opm = document.getElementById('outplan-modal');
+      if (opm && !opm.classList.contains('hidden') && window.PSOutPlan) {
+        window.PSOutPlan.closeModal();
+        return;
+      }
+      const htb = document.getElementById('harvest-track-banner');
+      if (htb && !htb.classList.contains('hidden') && window.PSOutPlan) {
+        window.PSOutPlan.clearTrackOverlay();
+        return;
+      }
       const drawer = document.getElementById('map-left-drawer');
       if (drawer && !drawer.classList.contains('hidden') && !mqMapDesktop.matches) {
         toggleMapDrawer(false);
@@ -3816,5 +3874,6 @@
     }
   </script>
   <script src="assets/daily.js"></script>
+  <script src="assets/outplan.js"></script>
 </body>
 </html>
