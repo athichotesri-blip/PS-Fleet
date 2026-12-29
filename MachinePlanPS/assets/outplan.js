@@ -147,9 +147,11 @@
       var raw = localStorage.getItem(CACHE_KEY);
       if (!raw) return false;
       var parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.outplan) && parsed.outplan.length) {
+      if (parsed && Array.isArray(parsed.outplan) && parsed.outplan.length > 0) {
         return applyDataset(parsed, parsed.source === 'live' ? 'cache' : 'snapshot');
       }
+      // ล้างแคชว่างที่อาจหลงเหลือจาก session ชนกัน
+      localStorage.removeItem(CACHE_KEY);
     } catch (e) {}
     return false;
   }
@@ -183,8 +185,8 @@
     if (tryLive) {
       var liveUrl = gasUrl + '?action=outplan' + (forceRefresh ? '&refresh=1' : '') + '&_t=' + Date.now();
       p = fetchJsonTimeout(liveUrl, 25000).then(function (data) {
-        // ตรวจว่าเป็น payload action=outplan จริง (ไม่ใช่ default doGet ที่มีแค่ plots/teamConfig)
-        if (data && data.ok === true && Array.isArray(data.outplan)) {
+        // ยอมรับเฉพาะผลลัพธ์ที่มีแปลงจริง (>0) ห้ามเอาอาเรย์ว่างไปทับข้อมูลเดิม!
+        if (data && data.ok === true && Array.isArray(data.outplan) && data.outplan.length > 0) {
           state.gasSupportsOutplan = true;
           applyDataset(data, 'live');
           saveCachedDataset(data);
@@ -1112,13 +1114,19 @@
     var gasUrl = getGasUrl();
     var trySamplesFirst = (state.gasSupportsOutplan === false);
 
-    function fetchLiveDetail() {
+    function fetchLiveDetail(attempt) {
       if (!gasUrl || navigator.onLine === false) return Promise.resolve(null);
       return fetchJsonTimeout(gasUrl + '?action=harvest_detail&ids=' + encodeURIComponent(cacheKey) + '&_t=' + Date.now(), 25000)
         .then(function (data) {
           if (data && data.ok === true && Array.isArray(data.details) && data.details.length) {
             state.gasSupportsOutplan = true;
             return { details: data.details, source: 'live' };
+          }
+          // ถ้า GAS รองรับอยู่แล้วแต่คืนว่าง (เช่น session ชนกัน) ลองใหม่ 1 ครั้ง
+          if (!attempt && data && data.ok === false) {
+            return new Promise(function (resolve) {
+              setTimeout(function () { resolve(fetchLiveDetail(1)); }, 700);
+            });
           }
           return null;
         }).catch(function () { return null; });
@@ -1183,10 +1191,12 @@
   };
 
   function boot() {
-    loadCachedDataset();
+    var hasCache = loadCachedDataset();
     renderHomeCard();
     updateDrawerToggleLabel();
-    loadData(false);
+    // ถ้ายังไม่มีแคชให้โหลด snapshot แสดงทันที (ไม่รอ GAS) แล้วค่อยดึงสดหลัง fleet โหลดเสร็จ 2.5 วิ เพื่อกันล็อกอินชนกัน
+    if (!hasCache) loadSnapshotFallback();
+    setTimeout(function () { loadData(false); }, 2500);
   }
 
   if (document.readyState === 'loading') {
