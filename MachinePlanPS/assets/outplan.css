@@ -1,0 +1,747 @@
+/* =========================================================================
+ * PS Fleet — Out-of-Plan (แปลงนอกแผน Besttech) & GPS Track Analyzer Styles
+ * รองรับทั้งโหมดมืด (night) และโหมดกลางแจ้ง (outdoor) บนมือถือ 390px และจอคอม 1280px
+ * ========================================================================= */
+
+/* ---------- 1. การ์ดสรุปแปลงนอกแผนบนหน้าแรก ---------- */
+.op-home-card {
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.14), rgba(30, 41, 59, 0.96));
+  border: 1.5px solid rgba(251, 146, 60, 0.55);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.op-home-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.op-home-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #fdba74;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.op-home-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.op-src-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.op-src-pill.is-live {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(6, 78, 59, 0.55);
+  color: #6ee7b7;
+}
+.op-src-pill.is-snap {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(120, 53, 15, 0.45);
+  color: #fde68a;
+}
+.op-btn-open {
+  background: #ea580c;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 6px 12px;
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.op-btn-open:active { transform: scale(0.97); }
+.op-home-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.op-home-stat {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(71, 85, 105, 0.7);
+  border-radius: 12px;
+  padding: 8px 9px;
+}
+.op-home-stat-lbl {
+  font-size: 11px;
+  color: #cbd5e1;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.op-home-stat-val {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+  margin-top: 2px;
+}
+.op-home-stat-sub {
+  font-size: 11px;
+  color: #fdba74;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.op-home-foot {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.op-mismatch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.22);
+  border: 1px solid rgba(251, 113, 133, 0.6);
+  color: #fda4af;
+}
+
+/* ---------- 2. หน้าต่างเต็มจอ: รายการแปลงนอกแผน (#outplan-modal) ---------- */
+#outplan-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  background: #020617;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+#outplan-modal.hidden { display: none !important; }
+
+.op-modal-head {
+  padding: 10px 14px;
+  background: #0f172a;
+  border-bottom: 1px solid #334155;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.op-modal-title-wrap { min-width: 0; flex: 1; }
+.op-modal-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #fb923c;
+  line-height: 1.25;
+}
+.op-modal-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.op-modal-head-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.op-head-btn {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 800;
+  border: 1.5px solid #475569;
+  background: #1e293b;
+  color: #f8fafc;
+  cursor: pointer;
+}
+.op-head-btn-refresh {
+  background: #059669;
+  border-color: #10b981;
+  color: #ffffff;
+}
+
+.op-modal-controls {
+  padding: 10px 14px;
+  background: #0f172a;
+  border-bottom: 1px solid #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.op-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (max-width: 639px) {
+  .op-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.op-kpi-box {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 11px;
+  padding: 7px 10px;
+}
+.op-kpi-box-lbl { font-size: 11px; color: #94a3b8; font-weight: 700; }
+.op-kpi-box-val { font-size: 15px; font-weight: 800; color: #ffffff; margin-top: 1px; }
+.op-kpi-box-sub { font-size: 11px; color: #fdba74; font-weight: 700; }
+
+.op-filter-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.op-filter-row .op-input {
+  grid-column: 1 / -1;
+}
+@media (min-width: 768px) {
+  .op-filter-row { grid-template-columns: 1.4fr 1fr 1fr; }
+  .op-filter-row .op-input { grid-column: auto; }
+}
+.op-input, .op-select {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: #1e293b;
+  border: 1.5px solid #475569;
+  color: #ffffff;
+  font-size: 14px;
+  font-family: inherit;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+.op-input::placeholder { color: #94a3b8; }
+.op-chip-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.op-chip {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #475569;
+  background: #1e293b;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.op-chip.active {
+  background: #ea580c;
+  border-color: #fb923c;
+  color: #ffffff;
+}
+
+.op-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 28px;
+}
+.op-modal-body-inner {
+  max-width: 1160px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---------- 3. การจัดกลุ่ม 3 ระดับ (รองผู้จัดการ → หัวหน้าหน่วย → รถตัด) ---------- */
+.op-mgr-group {
+  border: 1.5px solid #334155;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  overflow: hidden;
+}
+.op-mgr-head {
+  width: 100%;
+  text-align: left;
+  background: rgba(30, 41, 59, 0.95);
+  border: none;
+  border-bottom: 1px solid #334155;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  color: #fde68a;
+  font-family: inherit;
+}
+.op-mgr-title { font-size: 14.5px; font-weight: 800; }
+.op-mgr-meta { font-size: 12px; color: #cbd5e1; font-weight: 700; margin-top: 2px; }
+.op-chev { font-size: 13px; color: #94a3b8; font-weight: 800; flex-shrink: 0; }
+.op-mgr-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.op-mgr-body.collapsed { display: none; }
+
+.op-sup-group {
+  border: 1px solid #334155;
+  border-radius: 12px;
+  background: rgba(2, 6, 23, 0.55);
+  overflow: hidden;
+}
+.op-sup-head {
+  width: 100%;
+  text-align: left;
+  background: rgba(30, 41, 59, 0.6);
+  border: none;
+  border-bottom: 1px solid #1e293b;
+  padding: 8px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  color: #7dd3fc;
+  font-family: inherit;
+}
+.op-sup-title { font-size: 13.5px; font-weight: 800; }
+.op-sup-meta { font-size: 11.5px; color: #cbd5e1; font-weight: 600; }
+.op-sup-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.op-sup-body.collapsed { display: none; }
+
+.op-cutter-block {
+  border: 1px solid #334155;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.92);
+  padding: 8px 10px;
+}
+.op-cutter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed #334155;
+}
+.op-cutter-code {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fb923c;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.op-cutter-stat {
+  font-size: 12px;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+.op-plots-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+@media (min-width: 768px) {
+  .op-plots-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* การ์ดแปลงนอกแผนรายแปลง */
+.op-plot-card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 11px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.op-plot-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+.op-plot-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.3;
+  word-break: break-word;
+}
+.op-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.op-tag-code { background: rgba(14, 165, 233, 0.22); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+.op-tag-custom { background: rgba(249, 115, 22, 0.22); color: #fdba74; border: 1px solid rgba(251, 146, 60, 0.5); }
+.op-plot-meta {
+  font-size: 12px;
+  color: #cbd5e1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.op-prog-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.op-prog-bar {
+  flex: 1;
+  height: 7px;
+  background: #0f172a;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid #334155;
+}
+.op-prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #22c55e);
+  border-radius: 999px;
+}
+.op-prog-text {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde047;
+  white-space: nowrap;
+}
+.op-plot-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.op-act-btn {
+  flex: 1;
+  min-width: 84px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1px solid #475569;
+  background: #0f172a;
+  color: #e2e8f0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+.op-act-btn-track {
+  background: #ca8a04;
+  border-color: #facc15;
+  color: #020617;
+}
+.op-act-btn-map {
+  background: #c2410c;
+  border-color: #fb923c;
+  color: #ffffff;
+}
+.op-act-btn-nav {
+  background: #0369a1;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+/* ---------- 4. ปุ่มเปิดชั้นแปลงนอกแผนในลิ้นชักแผนที่ ---------- */
+.op-layer-toggle {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(251, 146, 60, 0.6);
+  background: rgba(249, 115, 22, 0.14);
+  color: #fdba74;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: inherit;
+}
+.op-layer-toggle.active {
+  background: #ea580c;
+  border-color: #fed7aa;
+  color: #ffffff;
+}
+
+/* ---------- 5. บรรทัด Besttech + ปุ่มดูรอยตัดใน Popup แปลงบนแผนที่ ---------- */
+.op-popup-badge {
+  color: #fb923c;
+  font-weight: 800;
+  font-size: 12px;
+}
+.op-popup-mismatch {
+  color: #fda4af;
+  font-weight: 800;
+  font-size: 11.5px;
+}
+.op-popup-box {
+  background: rgba(202, 138, 4, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.op-popup-line {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fef08a;
+  line-height: 1.3;
+}
+.op-popup-track-btn {
+  width: 100%;
+  min-height: 32px;
+  border: none;
+  border-radius: 7px;
+  background: #facc15;
+  color: #020617;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 4px 8px;
+  font-family: inherit;
+}
+
+/* ---------- 6. แถบผลวิเคราะห์รอยตัด GPS ลอยบนแผนที่ (#harvest-track-banner) ---------- */
+#harvest-track-banner {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 72px;
+  z-index: 1020;
+  max-width: 520px;
+  margin: 0 auto;
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(8px);
+  border: 2px solid #facc15;
+  border-radius: 16px;
+  padding: 10px 12px;
+  color: #f8fafc;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+#harvest-track-banner.hidden { display: none !important; }
+@media (min-width: 1024px) {
+  #harvest-track-banner {
+    left: 380px;
+    right: 16px;
+    bottom: 20px;
+    margin: 0;
+  }
+}
+.op-tb-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.op-tb-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fde047;
+  line-height: 1.25;
+}
+.op-tb-sub {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+.op-tb-close {
+  background: #1e293b;
+  border: 1.5px solid #64748b;
+  color: #ffffff;
+  border-radius: 9px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.op-tb-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.op-tb-box {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 6px 8px;
+  text-align: center;
+}
+.op-tb-box.is-real {
+  border-color: #22c55e;
+  background: rgba(20, 83, 45, 0.45);
+}
+.op-tb-box.is-bt {
+  border-color: #fb923c;
+  background: rgba(124, 45, 18, 0.35);
+}
+.op-tb-box-lbl { font-size: 10.5px; color: #cbd5e1; font-weight: 700; }
+.op-tb-box-val { font-size: 16px; font-weight: 800; color: #ffffff; line-height: 1.2; margin-top: 1px; }
+.op-tb-box-sub { font-size: 10.5px; color: #94a3b8; font-weight: 700; }
+.op-tb-warn {
+  margin-top: 7px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(225, 29, 72, 0.22);
+  border: 1px solid rgba(251, 113, 133, 0.65);
+  color: #fecdd3;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.op-tb-ok {
+  margin-top: 7px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.op-tb-foot {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.op-tb-toggle {
+  background: #1e293b;
+  border: 1px solid #fb923c;
+  color: #fdba74;
+  border-radius: 8px;
+  padding: 4px 10px;
+  min-height: 32px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.op-tb-toggle.active {
+  background: #ea580c;
+  color: #ffffff;
+}
+
+/* =========================================================================
+ * 7. โหมดกลางแจ้ง (Outdoor Sunlight High-Contrast Theme)
+ * ========================================================================= */
+[data-theme="outdoor"] .op-home-card {
+  background: linear-gradient(135deg, #fff7ed, #ffffff);
+  border: 2px solid #ea580c;
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.14);
+}
+[data-theme="outdoor"] .op-home-title { color: #9a3412; }
+[data-theme="outdoor"] .op-src-pill { background: #f1f5f9; border-color: #cbd5e1; color: #334155; }
+[data-theme="outdoor"] .op-src-pill.is-live { background: #dcfce7; border-color: #16a34a; color: #166534; }
+[data-theme="outdoor"] .op-src-pill.is-snap { background: #fef3c7; border-color: #d97706; color: #92400e; }
+[data-theme="outdoor"] .op-home-stat { background: #ffffff; border: 1.5px solid #fed7aa; }
+[data-theme="outdoor"] .op-home-stat-lbl { color: #475569; }
+[data-theme="outdoor"] .op-home-stat-val { color: #0f172a; }
+[data-theme="outdoor"] .op-home-stat-sub { color: #c2410c; }
+[data-theme="outdoor"] .op-home-foot { color: #334155; }
+[data-theme="outdoor"] .op-mismatch-pill { background: #ffe4e6; border-color: #e11d48; color: #9f1239; }
+
+[data-theme="outdoor"] #outplan-modal { background: #f8fafc; color: #0f172a; }
+[data-theme="outdoor"] .op-modal-head { background: #ffffff; border-bottom: 1.5px solid #cbd5e1; }
+[data-theme="outdoor"] .op-modal-title { color: #c2410c; }
+[data-theme="outdoor"] .op-modal-sub { color: #475569; }
+[data-theme="outdoor"] .op-head-btn { background: #f1f5f9; border-color: #94a3b8; color: #0f172a; }
+[data-theme="outdoor"] .op-head-btn-refresh { background: #059669; border-color: #047857; color: #ffffff; }
+[data-theme="outdoor"] .op-modal-controls { background: #ffffff; border-bottom: 1.5px solid #e2e8f0; }
+[data-theme="outdoor"] .op-kpi-box { background: #fff7ed; border-color: #fed7aa; }
+[data-theme="outdoor"] .op-kpi-box-lbl { color: #64748b; }
+[data-theme="outdoor"] .op-kpi-box-val { color: #0f172a; }
+[data-theme="outdoor"] .op-kpi-box-sub { color: #c2410c; }
+[data-theme="outdoor"] .op-input,
+[data-theme="outdoor"] .op-select { background: #ffffff; border-color: #94a3b8; color: #0f172a; }
+[data-theme="outdoor"] .op-input::placeholder { color: #64748b; }
+[data-theme="outdoor"] .op-chip { background: #f1f5f9; border-color: #cbd5e1; color: #334155; }
+[data-theme="outdoor"] .op-chip.active { background: #ea580c; border-color: #c2410c; color: #ffffff; }
+
+[data-theme="outdoor"] .op-mgr-group { background: #ffffff; border-color: #cbd5e1; }
+[data-theme="outdoor"] .op-mgr-head { background: #fef3c7; border-bottom-color: #fde68a; color: #92400e; }
+[data-theme="outdoor"] .op-mgr-meta { color: #475569; }
+[data-theme="outdoor"] .op-chev { color: #475569; }
+[data-theme="outdoor"] .op-sup-group { background: #f8fafc; border-color: #cbd5e1; }
+[data-theme="outdoor"] .op-sup-head { background: #e0f2fe; border-bottom-color: #bae6fd; color: #075985; }
+[data-theme="outdoor"] .op-sup-meta { color: #334155; }
+[data-theme="outdoor"] .op-cutter-block { background: #ffffff; border-color: #cbd5e1; }
+[data-theme="outdoor"] .op-cutter-head { border-bottom-color: #cbd5e1; }
+[data-theme="outdoor"] .op-cutter-code { color: #c2410c; }
+[data-theme="outdoor"] .op-cutter-stat { color: #334155; }
+[data-theme="outdoor"] .op-plot-card { background: #f8fafc; border-color: #cbd5e1; }
+[data-theme="outdoor"] .op-plot-name { color: #0f172a; }
+[data-theme="outdoor"] .op-tag-code { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
+[data-theme="outdoor"] .op-tag-custom { background: #ffedd5; color: #9a3412; border-color: #fdba74; }
+[data-theme="outdoor"] .op-plot-meta { color: #334155; }
+[data-theme="outdoor"] .op-prog-bar { background: #e2e8f0; border-color: #cbd5e1; }
+[data-theme="outdoor"] .op-prog-text { color: #b45309; }
+[data-theme="outdoor"] .op-act-btn { background: #ffffff; border-color: #94a3b8; color: #0f172a; }
+[data-theme="outdoor"] .op-act-btn-track { background: #facc15; border-color: #ca8a04; color: #0f172a; }
+[data-theme="outdoor"] .op-act-btn-map { background: #ea580c; border-color: #c2410c; color: #ffffff; }
+[data-theme="outdoor"] .op-act-btn-nav { background: #0284c7; border-color: #0369a1; color: #ffffff; }
+
+[data-theme="outdoor"] .op-layer-toggle { background: #fff7ed; border-color: #ea580c; color: #9a3412; }
+[data-theme="outdoor"] .op-layer-toggle.active { background: #ea580c; border-color: #9a3412; color: #ffffff; }
+
+[data-theme="outdoor"] .op-popup-badge { color: #c2410c; }
+[data-theme="outdoor"] .op-popup-mismatch { color: #be123c; }
+[data-theme="outdoor"] .op-popup-box { background: #fefce8; border-color: #ca8a04; }
+[data-theme="outdoor"] .op-popup-line { color: #854d0e; }
+
+[data-theme="outdoor"] #harvest-track-banner {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: #ca8a04;
+  color: #0f172a;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.25);
+}
+[data-theme="outdoor"] .op-tb-title { color: #854d0e; }
+[data-theme="outdoor"] .op-tb-sub { color: #475569; }
+[data-theme="outdoor"] .op-tb-close { background: #f1f5f9; border-color: #94a3b8; color: #0f172a; }
+[data-theme="outdoor"] .op-tb-box { background: #f8fafc; border-color: #cbd5e1; }
+[data-theme="outdoor"] .op-tb-box.is-real { background: #dcfce7; border-color: #16a34a; }
+[data-theme="outdoor"] .op-tb-box.is-bt { background: #ffedd5; border-color: #ea580c; }
+[data-theme="outdoor"] .op-tb-box-lbl { color: #475569; }
+[data-theme="outdoor"] .op-tb-box-val { color: #0f172a; }
+[data-theme="outdoor"] .op-tb-box-sub { color: #475569; }
+[data-theme="outdoor"] .op-tb-warn { background: #ffe4e6; border-color: #e11d48; color: #9f1239; }
+[data-theme="outdoor"] .op-tb-ok { background: #dcfce7; border-color: #16a34a; color: #166534; }
+[data-theme="outdoor"] .op-tb-toggle { background: #fff7ed; border-color: #ea580c; color: #9a3412; }
+[data-theme="outdoor"] .op-tb-toggle.active { background: #ea580c; color: #ffffff; }
